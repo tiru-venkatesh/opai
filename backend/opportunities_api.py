@@ -340,7 +340,8 @@ def brief_context(db: Session, u: User) -> Dict[str, Any]:
     return {"view": _profile_view(u), "pool": _skill_pool(db, u)}
 
 
-def build_brief(db: Session, u: User, o: Opportunity, ctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def build_brief(db: Session, u: User, o: Opportunity, ctx: Optional[Dict[str, Any]] = None,
+                include_ai: bool = False) -> Dict[str, Any]:
     """Opportunity Brief with four kinds of signal kept apart: verified facts, profile match, unknown, AI suggestion."""
     ctx = ctx or brief_context(db, u)
     view, pool = ctx["view"], ctx["pool"]
@@ -403,11 +404,15 @@ def build_brief(db: Session, u: User, o: Opportunity, ctx: Optional[Dict[str, An
         suggestions.append("Lead your resume with: " + ", ".join(t for t, _ in matched[:4]) + ".")
     if urgency in ("critical", "soon"):
         suggestions.append("Deadline is close. Decide today whether to pursue it.")
-    gen = _llm_json("You help a student decide on an opportunity. Return JSON {\"suggestions\": [up to 3 short strings]}. "
-                    "Use ONLY the facts given. Never state eligibility, deadlines or requirements that are not in the facts.",
-                    json.dumps({"title": o.title, "org": o.company_or_lab, "requirements": (o.requirements or [])[:8], "matched": [t for t, _ in matched], "gaps": gaps}))
-    if gen and isinstance(gen.get("suggestions"), list):
-        suggestions += [str(s)[:200] for s in gen["suggestions"][:3] if isinstance(s, str)]
+    # Lists and dashboard summaries only need deterministic fit signals. Calling
+    # the model once per saved opportunity made these routine endpoints scale
+    # linearly with LLM latency. Generate optional suggestions only on demand.
+    if include_ai:
+        gen = _llm_json("You help a student decide on an opportunity. Return JSON {\"suggestions\": [up to 3 short strings]}. "
+                        "Use ONLY the facts given. Never state eligibility, deadlines or requirements that are not in the facts.",
+                        json.dumps({"title": o.title, "org": o.company_or_lab, "requirements": (o.requirements or [])[:8], "matched": [t for t, _ in matched], "gaps": gaps}))
+        if gen and isinstance(gen.get("suggestions"), list):
+            suggestions += [str(s)[:200] for s in gen["suggestions"][:3] if isinstance(s, str)]
 
     if unmet:
         nxt = "Check the unmet requirement on the source page; if it is firm, mark Not interested."
@@ -441,7 +446,7 @@ def _visible_opps(db: Session, uid: str):
 @router.get("/opportunities/{opportunity_id}/brief")
 def opportunity_brief(opportunity_id: str, user_id: str, db: Session = Depends(get_db)):
     u = _user(db, user_id)
-    return build_brief(db, u, _own_opp(db, u.id, opportunity_id))
+    return build_brief(db, u, _own_opp(db, u.id, opportunity_id), include_ai=True)
 
 
 _RANK = {"Strong": 0, "Good": 1, "Partial": 2, "Unclear": 3, "Poor": 4}

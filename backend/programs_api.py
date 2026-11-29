@@ -83,10 +83,13 @@ def _next_step(p: Program, c: ProgramCycle, st: Dict[str, Any], today: date) -> 
     return "Open the official page."
 
 
-def cycle_view(db: Session, p: Program, c: ProgramCycle, today: Optional[date] = None) -> Dict[str, Any]:
+def cycle_view(db: Session, p: Program, c: ProgramCycle, today: Optional[date] = None,
+               open_task_count: Optional[int] = None) -> Dict[str, Any]:
     today = today or date.today()
     st = L.cycle_status(c, today)
-    open_tasks = db.query(Task).filter(Task.user_id == c.user_id, Task.status != "done", Task.source_ref.like(f"program_cycle:{c.id}:%")).count()
+    open_tasks = open_task_count
+    if open_tasks is None:
+        open_tasks = db.query(Task).filter(Task.user_id == c.user_id, Task.status != "done", Task.source_ref.like(f"program_cycle:{c.id}:%")).count()
     return {"id": c.id, "label": c.label, "year": c.year, "status": st["status"], "status_why": st["why"], "confirmed": st["confirmed"],
             "needs_reverify": st["needs_reverify"], "days_to_next_date": L.days_to(c, today) if st["confirmed"] else None,
             "applications_open": _iso(c.applications_open), "deadline": _iso(c.deadline), "event_start": _iso(c.event_start), "event_end": _iso(c.event_end),
@@ -104,10 +107,12 @@ def _current_cycle(db: Session, p: Program) -> Optional[ProgramCycle]:
     return sorted(rows, key=lambda r: (r.year if r.year is not None else 9999, r.created_at or datetime.min))[-1] if rows else None
 
 
-def program_view(db: Session, p: Program, skills: List[str], today: Optional[date] = None) -> Dict[str, Any]:
+def program_view(db: Session, p: Program, skills: List[str], today: Optional[date] = None,
+                 current_cycle: Optional[ProgramCycle] = None, open_task_count: Optional[int] = None,
+                 cycle_loaded: bool = False) -> Dict[str, Any]:
     today = today or date.today()
-    c = _current_cycle(db, p)
-    cv = cycle_view(db, p, c, today) if c else None
+    c = current_cycle if cycle_loaded else _current_cycle(db, p)
+    cv = cycle_view(db, p, c, today, open_task_count) if c else None
     st = L.cycle_status(c, today) if c else {"status": "Verify current cycle", "confirmed": False, "needs_reverify": False, "why": ""}
     fit = L.fit_for(p, skills)
     nxt = None
@@ -118,6 +123,30 @@ def program_view(db: Session, p: Program, skills: List[str], today: Optional[dat
             "group": L.TYPES.get(p.program_type, {}).get("group"), "recurrence": p.recurrence, "official_url": p.official_url, "from_catalog": bool(p.catalog_id),
             "cycle": cv, "next_cycle": nxt, "fit": fit, "next_step": _next_step(p, c, st, today) if c else "Add a cycle.", "dismissed": p.status == "dismissed",
             "notes": p.notes}
+
+
+def _bulk_program_views(db: Session, u: User, rows: List[Program], skills: List[str]) -> List[Dict[str, Any]]:
+    """Build program cards with one cycle query and one prep-task query, not two queries per card."""
+    if not rows:
+        return []
+    ids = [p.id for p in rows]
+    cycles_by_program: Dict[str, List[ProgramCycle]] = {}
+    for cycle in db.query(ProgramCycle).filter(ProgramCycle.program_id.in_(ids)).all():
+        cycles_by_program.setdefault(cycle.program_id, []).append(cycle)
+    current_cycles = {}
+    for program_id, cycles in cycles_by_program.items():
+        current_cycles[program_id] = max(cycles, key=lambda r: (r.year if r.year is not None else 9999,
+                                                                 r.created_at or datetime.min))
+    open_task_counts: Dict[str, int] = {}
+    task_refs = db.query(Task.source_ref).filter(Task.user_id == u.id, Task.status != "done",
+                                                 Task.source_ref.like("program_cycle:%")).all()
+    for (source_ref,) in task_refs:
+        parts = (source_ref or "").split(":", 2)
+        if len(parts) == 3:
+            open_task_counts[parts[1]] = open_task_counts.get(parts[1], 0) + 1
+    return [program_view(db, p, skills, current_cycle=current_cycles.get(p.id), cycle_loaded=True,
+                         open_task_count=open_task_counts.get(current_cycles[p.id].id, 0) if p.id in current_cycles else 0)
+            for p in rows]
 
 
 # ---------------------------------------------------------------- catalog
@@ -186,15 +215,17 @@ def add_program(p: AddProgram, db: Session = Depends(get_db)):
 
 
 @router.get("")
-def list_programs(user_id: str, type: Optional[str] = None, group: Optional[str] = None, relevant_only: bool = False, db: Session = Depends(get_db)):
+def list_programs(user_id: str, type: Optional[str] = None, group: Optional[str] = None, relevant_only: bool = False,
+                  include_catalog: bool = False, include_types: bool = False, db: Session = Depends(get_db)):
     u = _user(db, user_id)
     skills = _skills(u)
     rows = db.query(Program).filter(Program.user_id == u.id).order_by(Program.created_at.desc()).all()
+    views = {v["id"]: v for v in _bulk_program_views(db, u, rows, skills)}
     out = []
     for p in rows:
         if p.status == "dismissed" and relevant_only:
             continue
-        v = program_view(db, p, skills)
+        v = views[p.id]
         if type and v["type"] != type:
             continue
         if group and v["group"] != group:
@@ -204,8 +235,21 @@ def list_programs(user_id: str, type: Optional[str] = None, group: Optional[str]
         out.append(v)
     order = {"Open": 0, "Active": 1, "Opens soon": 2, "Upcoming": 3, "Verify current cycle": 4, "Not announced": 5, "Closed": 6, "Ended": 6}
     out.sort(key=lambda v: (v["dismissed"], order.get(v["cycle"]["status"], 9), v["cycle"]["days_to_next_date"] if v["cycle"]["days_to_next_date"] is not None else 999))
-    return {"items": out, "groups": sorted({v["group"] for v in out if v["group"]}),
-            "note": "Status appears only for dates confirmed on the organizer's own page. Everything else says Verify or Not announced."}
+    result = {"items": out, "groups": sorted({v["group"] for v in out if v["group"]}),
+              "note": "Status appears only for dates confirmed on the organizer's own page. Everything else says Verify or Not announced."}
+    if include_types:
+        result["types"] = [{"key": k, **v} for k, v in L.TYPES.items()]
+        result["participation"] = PARTICIPATION
+    if include_catalog:
+        have = {p.catalog_id for p in rows if p.catalog_id}
+        result["catalog"] = [{"id": c["id"], "name": c["name"], "organizer": c["organizer"],
+                              "type": c["program_type"], "type_label": L.TYPES[c["program_type"]]["label"],
+                              "official_url": c["official_url"], "blurb": c["blurb"],
+                              "already_added": c["id"] in have,
+                              "fit": L.fit_for(type("P", (), {"focus_tags": c["focus_tags"]})(), skills),
+                              "status": "Verify current cycle"} for c in L.CATALOG]
+        result["catalog_note"] = "Starter list for discovery only. It contains no dates. Add a program, then confirm its current cycle on the organizer's official page."
+    return result
 
 
 # ---------------------------------------------------------------- parse / confirm
@@ -395,8 +439,8 @@ def delete_program(program_id: str, user_id: str, db: Session = Depends(get_db))
 def programs_summary(db: Session, u: User) -> Dict[str, Any]:
     skills = _skills(u)
     live, verify, nxt = 0, 0, None
-    for p in db.query(Program).filter(Program.user_id == u.id, Program.status != "dismissed").all():
-        v = program_view(db, p, skills)
+    rows = db.query(Program).filter(Program.user_id == u.id, Program.status != "dismissed").all()
+    for v in _bulk_program_views(db, u, rows, skills):
         s = v["cycle"]["status"]
         if s in ("Open", "Opens soon", "Active"):
             live += 1

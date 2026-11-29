@@ -52,7 +52,7 @@ ALL_SOURCE_TYPES = (RESUME, PROJECT, REFLECTION, OUTREACH, COVER_LETTER, ACADEMI
 # ------------------------------------------------------------------ embedding
 FASTEMBED_TAG = "bge-small-en-v1.5"
 HASH_DIM = 512
-HASH_TAG = f"hash-{HASH_DIM}-s1"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
+HASH_TAG = f"hash-{HASH_DIM}-s2"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
 
 _fe_model = None
 _fe_failed = False
@@ -118,7 +118,7 @@ _STOP = set(
     "as i my me we our you your they their he she his her its into over under about can could should "
     "would will do does did have has had not no yes so if then than also just more most some any all".split()
 )
-_TOKEN = re.compile(r"[a-z0-9][a-z0-9+#\-]*")
+_TOKEN = re.compile(r"[^\W_][\w+#\-]*", re.UNICODE)
 
 
 def _stem(t: str) -> str:
@@ -146,6 +146,16 @@ def _hash_embed(text: str) -> List[float]:
         h = zlib.crc32(t.encode())
         sign = 1.0 if (h >> 16) & 1 else -1.0
         feats[h % HASH_DIM] = feats.get(h % HASH_DIM, 0.0) + sign * (1.0 + math.log(c))
+        # Preserve shared character fragments for Telugu and other scripts in
+        # the lightweight fallback, where exact token matches are too brittle.
+        if not t.isascii():
+            padded = f"^{t}$"
+            for n in (2, 3):
+                for i in range(max(0, len(padded) - n + 1)):
+                    gram = padded[i:i + n]
+                    gh = zlib.crc32(("char:" + gram).encode())
+                    gsign = 1.0 if (gh >> 16) & 1 else -1.0
+                    feats[gh % HASH_DIM] = feats.get(gh % HASH_DIM, 0.0) + gsign * 0.12
     for a, b in zip(toks, toks[1:]):
         h = zlib.crc32(f"{a} {b}".encode())
         sign = 1.0 if (h >> 16) & 1 else -1.0
@@ -418,6 +428,19 @@ def bm25_scores(query_toks: Sequence[str], docs_toks: Sequence[Sequence[str]], k
     return out
 
 
+def phrase_scores(query_toks: Sequence[str], docs_toks: Sequence[Sequence[str]]) -> List[float]:
+    """Reward ordered query phrases without replacing semantic or BM25 matching."""
+    q = list(dict.fromkeys(query_toks))
+    if len(q) < 2:
+        return [0.0] * len(docs_toks)
+    q_pairs = list(zip(q, q[1:]))
+    scores = []
+    for doc in docs_toks:
+        pairs = set(zip(doc, doc[1:]))
+        scores.append(sum(pair in pairs for pair in q_pairs) / len(q_pairs))
+    return scores
+
+
 _reranker = None
 _reranker_failed = False
 
@@ -477,14 +500,16 @@ def retrieve(
 
     seen, uniq = set(), []
     for r in rows:
-        key = " ".join(r.content.split())[:160]
+        key = " ".join(r.content.split())
         if key not in seen:
             seen.add(key)
             uniq.append(r)
 
     qtoks = tokenize(query)
+    doc_toks = [tokenize(r.content) for r in uniq]
     cos = [cosine_similarity(r.embedding or [], qvec) for r in uniq]
-    bm = bm25_scores(qtoks, [tokenize(r.content) for r in uniq])
+    bm = bm25_scores(qtoks, doc_toks)
+    phrase = phrase_scores(qtoks, doc_toks)
     bmax = max(bm) or 1.0
     score = [c + 0.15 * (x / bmax) for c, x in zip(cos, bm)]
 
@@ -493,11 +518,15 @@ def retrieve(
         return []
     # reciprocal-rank fusion of the dense and lexical rankings (among candidates that passed the floor)
     rrf = {i: 0.0 for i in keep}
-    for ranking in (sorted(keep, key=lambda i: -cos[i]), sorted((i for i in keep if bm[i] > 0), key=lambda i: -bm[i])):
+    rankings = [sorted(keep, key=lambda i: -cos[i]),
+                sorted((i for i in keep if bm[i] > 0), key=lambda i: -bm[i])]
+    if any(phrase[i] > 0 for i in keep):
+        rankings.append(sorted((i for i in keep if phrase[i] > 0), key=lambda i: -phrase[i]))
+    for ranking in rankings:
         for rank, i in enumerate(ranking):
             rrf[i] += 1.0 / (60 + rank + 1)
     order = sorted(keep, key=lambda i: (-rrf[i], -score[i]))
-    pool = order[: max(k * 4, 12)]
+    pool = order[: max(k * 4, 24)]
 
     ce = _rerank(query, [uniq[i].content for i in pool])
     if ce is not None:

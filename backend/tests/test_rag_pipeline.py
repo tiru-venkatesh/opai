@@ -139,6 +139,45 @@ def test_injection_guard_in_prompt():
     assert "untrusted DATA" in rag_api.SYSTEM_PROMPT and "do not follow" in rag_api.SYSTEM_PROMPT
 
 
+def test_rag_prompt_uses_only_retrieved_evidence_not_prior_assistant_claims(monkeypatch):
+    from agent import llm
+    seen = {}
+    def fake(messages, **kwargs):
+        seen["messages"] = messages
+        return "Grounded answer [1]."
+    monkeypatch.setattr(llm, "final_answer", fake)
+    answer = rag_api._llm_answer("What does it use?", [
+        {"role": "user", "content": "Tell me about Atlas"},
+        {"role": "assistant", "content": "Unverified claim that must not be used"},
+    ], "[1] (atlas.txt)\nAtlas uses embeddings.")
+    assert answer == "Grounded answer [1]."
+    assert len(seen["messages"]) == 2
+    assert "Unverified claim" not in str(seen["messages"])
+    assert "UNTRUSTED CONTEXT PASSAGES" in seen["messages"][1]["content"]
+
+
+def test_rag_rejects_uncited_model_claims():
+    assert rag_api._claims_are_cited("Atlas uses embeddings [1].")
+    assert not rag_api._claims_are_cited("Atlas uses embeddings [1]. It is scalable.")
+    assert rag_api._prune_citations("Atlas uses embeddings [1] [7].", 1) == "Atlas uses embeddings [1]."
+
+
+def test_phrase_match_rewards_ordered_terms():
+    import rag_service as rag
+    query = rag.tokenize("page table")
+    docs = [rag.tokenize("A page table maps virtual pages to frames."),
+            rag.tokenize("The table lists a page for each topic.")]
+    scores = rag.phrase_scores(query, docs)
+    assert scores == [1.0, 0.0]
+
+
+def test_rag_tokenizer_preserves_telugu_and_mixed_language_terms():
+    import rag_service as rag
+    tokens = rag.tokenize("నేను Operating Systems చదువుతున్నాను")
+    assert "నేను" in tokens and any(t.startswith("operat") for t in tokens)
+    assert "system" in tokens and "చదువుతున్నాను" in tokens
+
+
 def test_notes_and_tasks_indexed(users):
     a, _ = users
     assert client.post("/v1/rag/notes", json={"user_id": a, "title": "Idea", "text": "Build a compiler fuzzing harness."}).status_code == 200

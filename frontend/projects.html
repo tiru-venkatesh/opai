@@ -340,7 +340,7 @@ function render(){
    Curated, dated list. Every entry keeps its source link; CHECKED is when the list was last verified.
    Deadlines are shown in IST. Date-only deadlines are treated as end of day IST.
    o:1 = the link is the organizer's own rules or registration page. fit:1 = top pick for OPAI. */
-var CHECKED='2026-11-29',STALE_DAYS=14,TRK='opai_hack_tracked';
+var CHECKED='2026-10-17',STALE_DAYS=14,TRK='opai_hack_tracked';
 var HF='all',HV='list',HS='soon',HQ='',HC='all',CAL=null,SEL=null;
 var DEVSEARCH='https://devpost.com/hackathons?search=';
 var H=[
@@ -402,117 +402,6 @@ var R=[
 {n:'Chainlink Hackathon',g:'Web3',f:'Oracles and Web3',u:'https://chain.link/hackathon'},
 {n:'Polkadot Hackathon',g:'Web3',f:'Blockchain infrastructure',u:'https://polkadot.network/'}
 ];
-
-/* ===== Added Nov 29, 2026: ICPC, coding contests, AI/ML and general hackathons =====
-   gs() builds a search link where no official page was verified. Those cards say "Search for the page" and are marked verify. */
-function gs(q){return 'https://www.google.com/search?q='+encodeURIComponent(q)}
-function E(id,n,cat,date,ev,note,x){x=x||{};
-  return {id:id,n:n,cat:cat,d:date+'T23:59:00+05:30',dOnly:1,ev:ev,u:x.u||gs(n+(x.q||' hackathon')),s:x.u?0:1,o:x.o?1:0,lbl:x.l||'',fit:x.fit?1:0,elig:x.elig,team:x.team,note:note}}
-var NEW=[
-/* ICPC and contests: date shown is the last day the event runs */
-E('icpc-online2','ICPC 2026 Online Challenge 2 powered by Huawei','ICPC and contests','2026-12-22','Dec 8 to 22, online, free entry','Official ICPC-linked online challenge. Use it as a mock regional with your team of three.',{u:'https://icpc.global/',o:1,l:'Ends',fit:1,team:'3 (university team)'}),
-E('icpc-chennai','ICPC India Regional: Chennai','ICPC and contests','2026-12-11','Dec 10 to 11, SRM Institute','Team programming contest. Teams register through the college.',{u:'https://icpc.global/',o:1,l:'Ends',fit:1,team:'3'}),
-E('icpc-kanpur','ICPC India Regional: Kanpur','ICPC and contests','2026-12-23','Dec 22 to 23, CSJM University','Other listed sites include IIT Gandhinagar and IIIT Pune. Confirm your assigned site.',{u:'https://icpc.global/',o:1,l:'Ends',team:'3'}),
-E('icpc-mathura','ICPC India Regional: Mathura','ICPC and contests','2026-12-28','Dec 27 to 28, GLA University','Team programming contest.',{u:'https://icpc.global/',o:1,l:'Ends',team:'3'}),
-E('icpc-amrita','ICPC India Regional: Amritapuri','ICPC and contests','2027-01-02','Jan 1 to 2, Amrita Vishwa Vidyapeetham','Team programming contest.',{u:'https://icpc.global/',o:1,l:'Ends',team:'3'}),
-E('cpp-chennai','CPP: Competitive Programming Potpourri','ICPC and contests','2026-12-09','Registration closes Dec 9. Event Oct 30 to Jan 5, hybrid, Chennai','₹50,000 prize. Hackathon-style coding contest.'),
-E('atc-ahc075','AtCoder Heuristic Contest 075','ICPC and contests','2026-11-29','Nov 29, online, free','Optimization-style contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('kotlin-p15','Kotlin Heroes: Practice 15','ICPC and contests','2026-12-08','Dec 1 to 8, online, free','Practice round for Kotlin Heroes.',{u:'https://codeforces.com/contests',o:1,l:'Ends'}),
-E('atc-abc487','AtCoder Beginner Contest 487','ICPC and contests','2026-12-05','Dec 5, online','Beginner-friendly.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('kotlin-e15','Kotlin Heroes: Episode 15','ICPC and contests','2026-12-08','Dec 8, online','Kotlin-focused contest.',{u:'https://codeforces.com/contests',o:1,l:'Ends'}),
-E('atc-abc488','AtCoder Beginner Contest 488','ICPC and contests','2026-12-12','Dec 12, online','Beginner contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('atc-agc080','AtCoder Grand Contest 080','ICPC and contests','2026-12-13','Dec 13, online','Advanced algorithm contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('cf-edu197','Educational Codeforces Round 197 (Div. 2)','ICPC and contests','2026-12-14','Dec 14, online','Rated for Div. 2.',{u:'https://codeforces.com/contests',o:1,l:'Ends'}),
-E('atc-abc489','UNIQUE VISION Programming Contest 2026 / ABC 489','ICPC and contests','2026-12-20','Dec 20, online','Beginner contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('atc-agc081','AtCoder Grand Contest 081','ICPC and contests','2026-12-27','Dec 27, online','Advanced contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('atc-agc082','AtCoder Grand Contest 082','ICPC and contests','2027-01-17','Jan 17, 2027, online','Advanced contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('atc-agc083','AtCoder Grand Contest 083','ICPC and contests','2027-01-24','Jan 24, 2027, online','Advanced contest.',{u:'https://atcoder.jp/contests',o:1,l:'Ends'}),
-E('aoc-2026','Advent of Code 2026','ICPC and contests','2026-12-25','Daily puzzles from Dec 1','Daily programming puzzles. Good for consistency before ICPC.',{u:'https://adventofcode.com/',o:1,l:'Ends'}),
-/* Other hackathons from the first list */
-E('fmsg','fmsg.ai Hackathon: The AI Agent Puzzle','AI and ML','2026-12-15','Online, listed prize $5,003','Start date was listed as "soon". The date shown is a placeholder, so check the page.'),
-E('blackout26','Blackout 2026','General','2026-12-15','Coimbatore, in person, listed prize $5,000','Date not confirmed in the listing, so the date shown is a placeholder. Travel needed.'),
-E('hackfrost','HackFrost Winter Hackathon','General','2026-12-15','Online, listed prize $10,000','Date not confirmed in the listing, so the date shown is a placeholder.'),
-E('hebbian','Hebbian x Gemini Robotics and Physical AI','AI and ML','2026-12-15','Robotics and physical AI','Check the official page for eligibility. The date shown is a placeholder.'),
-E('hack-sg','Hackathon 2026 (Singapore)','General','2026-12-15','Singapore, in person, listed prize $2,500','Date not confirmed, travel needed. The date shown is a placeholder.'),
-E('hackrise','HACKRISE’26','General','2026-12-15','Online, listed prize $127','The date shown is a placeholder, so check the page.'),
-E('kaya','The Dawn of Superintelligence: Kaya AI Grand Challenge','AI and ML','2026-12-15','Mumbai, in person, listed prize $3,000','Date not confirmed, travel needed. The date shown is a placeholder.'),
-E('contextcon','ContextCon: Remember Everything','AI and ML','2027-01-17','Nov 7 to Jan 17, online, free','$10,000 prize. The date is when the event ends.',{l:'Ends'}),
-E('groww','Groww Next ’26','General','2026-11-27','Nov 13 to 27, online, free','Non-cash prizes.',{l:'Ends'}),
-E('rlgym','RL Gym Hackathon','AI and ML','2026-12-18','Dec 5 to 18, online, free','Reinforcement-learning focus.',{l:'Ends'}),
-E('orchestrate','Orchestrate December ’26','General','2026-12-13','Dec 12 to 13, online, free','Short weekend event.',{l:'Ends'}),
-E('promptwars-hyd','PromptWars Hyderabad 2026','AI and ML','2026-12-10','Oct 3 to Dec 10, Hyderabad, in person','AI and prompt-engineering competition.',{l:'Ends'}),
-E('sih-final','Smart India Hackathon Grand Finale','General','2026-12-31','December, exact date to confirm','National 36-hour finale. Check sih.gov.in and your college SPOC. The date shown is a placeholder.',{u:'https://www.sih.gov.in/',o:1,l:'Ends'}),
-/* AI and ML list */
-E('ml-empower','ML Empowerment Build Challenge 4.0','AI and ML','2026-12-02','Online, listed $250K in prizes','Pure ML build challenge.',{fit:1}),
-E('zyrelyx','Zyrelyx Global AI Hackathon','AI and ML','2026-12-07','Online, $15,000','Open innovation AI hackathon.',{fit:1}),
-E('aws-msp','AWS MSP AI Hackathon','AI and ML','2026-12-11','Online, $64,000','Cloud and AI skills.'),
-E('nebius','Nebius x NVIDIA Global AI Hackathon 2026','AI and ML','2026-12-15','Online, $36,000','AI infrastructure and GPU projects.',{fit:1}),
-E('qnx','QNX Global Hackathon','AI and ML','2026-12-15','Online, $50,000','Embedded, edge AI and systems work.'),
-E('hetic','AI Agents for Founders Challenge, HETIC 2026','AI and ML','2026-12-18','Online, €1,000','Build agentic AI products for founders.'),
-E('claude-build','Claude Build Challenge 2026','AI and ML','2026-12-25','Online, student-focused','Build with Claude and LLM tools.',{fit:1,elig:'Students (per listing)'}),
-E('google-phys','Google Physical Engineering AI Agent Hackathon','AI and ML','2027-01-06','Online, $400,000 listed','High-value agent and physical-engineering challenge.'),
-E('agentic-web','Open Agentic Web Challenge 2026-27','AI and ML','2027-01-11','Online, $5,000 to $10,000','Agentic AI and web apps.',{fit:1}),
-E('basis','AI for Human Impact: A Global BASIS Hackathon','Social impact','2027-02-13','Online, $10,200','Social-impact AI projects.'),
-E('teens-ai','Teens in AI Global Challenge 2027','AI and ML','2027-02-15','Online, global student challenge','Aimed at younger student builders.'),
-E('prompt-time','PROMPT TIME 2027','AI and ML','2027-03-01','Online','Voice, image and video generative-AI projects.'),
-E('career-ai','AI-Powered Career Development Hackathon','AI and ML','2026-11-28','Online, ₹40,497','AI for career and education tools.'),
-E('apify-agents','Agents That Act. Systems That Answer.','AI and ML','2026-11-28','Online, $500 Apify credits','Free agentic-AI hackathon.'),
-E('global-builder','Global AI Builder’s Challenge','AI and ML','2026-11-28','Online','Prize: check the official page.'),
-E('stem2c','STEM2Connect AI Hackathon','AI and ML','2026-11-29','Online','STEM-focused AI challenge.'),
-E('nric3','National Research & Innovation Challenge Season 3','AI and ML','2026-11-29','Online, $100','Research and innovation challenge.'),
-E('obscura','OBSCURA: Satellite AI Research Challenge','Space and data','2026-11-30','Online, $50','Remote sensing and satellite imagery.'),
-E('anna-os','Anna AI OS Founding Builder Challenge 2026','AI and ML','2026-11-30','Online, $80,000','High-stakes AI builder challenge.'),
-E('lablab-amd','Lablab x AMD AI Academy Challenge','AI and ML','2026-12-01','Online, $5,000','AMD ecosystem projects.'),
-E('ai-medicine','AI for Medicine: A Global Student Hackathon','Health','2026-12-04','Online','Healthcare AI. Good portfolio project.'),
-E('adaption','Adaption Dataset Challenge','AI and ML','2026-12-06','Online, ₹10,000','Dataset and ML challenge.'),
-E('neo4j','Relate by Neo4j Hackathon','AI and ML','2026-12-11','Online','Graph databases plus AI apps.'),
-E('finai','FINAI: The AI x Finance Buildathon','Fintech','2026-12-30','Online','AI for finance.'),
-E('urbansync','UrbanSync AI Buildathon','AI and ML','2026-12-30','Online','Smart-city AI.'),
-E('agrinova','AgriNova AI Buildathon','AI and ML','2026-12-30','Online','Agriculture AI.'),
-E('futurecommerce','FutureCommerce AI Buildathon','AI and ML','2026-12-30','Online','AI for commerce and retail.'),
-E('eduverse','EduVerse AI Buildathon','AI and ML','2026-12-30','Online','EdTech AI products.'),
-E('talentos','TalentOS AI Hackathon','AI and ML','2026-12-30','Online','AI for hiring and workforce tools.'),
-E('curastack','CuraStack AI Buildathon','Health','2026-12-30','Online','Healthcare AI.'),
-E('nextgen-nexus','NextGen Nexus: Generative AI Hackathon','AI and ML','2026-12-30','Online, ₹1,00,000','Generative-AI product building.'),
-E('gcc-ascend','GCC ASCEND Global Capability Innovation Buildathon','AI and ML','2026-12-30','Online, ₹1,00,000','Enterprise AI innovation.'),
-E('codeastra','CodeAstra India 2026','AI and ML','2026-12-02','Online, internship and incubation opportunities','National AI/ML hackathon.'),
-E('codecrafters','CodeCrafters India 2026','AI and ML','2026-12-02','Online, ₹30K, internship and incubation','AI/ML plus web and app development.'),
-E('agentic-good','Agentic AI for Social Good Hackathon 2026','Social impact','2026-12-04','Online','Social-impact agentic AI.'),
-E('ai-codestorm','AI CodeStorm 2026','AI and ML','2026-12-04','Online','General AI hackathon.'),
-E('acttrident','ActTrident AI Hackathon 2026','AI and security','2026-12-05','Online','AI plus cybersecurity.'),
-E('hurix','Hurix AI Builder Challenge 2026','AI and ML','2026-12-06','Online','AI builder challenge.'),
-E('rackitup','Rack It Up 2026','General','2026-12-08','Online, ₹2.1K, 48 hours','48-hour online hackathon.'),
-E('promptwars-ss','PromptWars x SyntaxSquad','AI and ML','2026-12-09','Online, ₹30K','Beginner-friendly prompt and AI competition.'),
-E('frontier26','FRONTIER//26','AI and ML','2026-12-11','Online','Beginner-friendly AI hackathon.'),
-E('ai-kaushal','AI Kaushal Hackathon 2026','AI and ML','2026-12-09','Online, ₹5,00,000','Large India-based AI-skills hackathon.',{fit:1}),
-E('slay-hacks','SLAY HACKS','AI and ML','2026-12-07','Online, $4,500','AI and tech hackathon.'),
-E('codeunited','CodeUnited India','General','2026-12-02','Online, $700 credits, hiring opportunities','National hackathon with hiring potential.'),
-E('codewarriors','CodeWarriors India 2026','General','2026-12-03','Online, $700 credits, hiring opportunities','National hackathon with hiring potential.'),
-E('codeelite-pune','CodeElitePune: Hack With Pune','General','2026-12-03','Online, $2,000 pool, internship and incubation','National hackathon with hiring potential.'),
-E('shipmas','Merry Shipmas Bengaluru: Christmas AI Hackathon','AI and ML','2026-12-11','Hybrid, Bengaluru','AI hackathon.'),
-E('aicni-goa','AICNI Goa AI Hackathon 2027','AI and ML','2027-01-09','In person, Goa, ₹6,00,000','High prize, travel needed.')
-];
-/* Two events already in the list got new dates (PayPal and Arbiter Hacks), so update them instead of duplicating. */
-var NEWD={'paypal-ai':'2026-12-15','arbiter':'2026-12-21'};
-H.forEach(function(h){if(NEWD[h.id]){h.d=NEWD[h.id]+'T23:59:00+05:30';h.dOnly=1;h.tz='';h.ev=h.ev+' (deadline extended, confirm on the page)'}});
-var HAVE={};H.forEach(function(h){HAVE[h.id]=1});
-NEW.forEach(function(h){if(!HAVE[h.id])H.push(h)});
-/* Rolling and seasonal programs with no fixed date go in the Recurring tab. */
-[
-{n:'TCS CodeVita',g:'Coding contests',f:'India-based coding contest, good for placements',u:'https://www.tcscodevita.com/'},
-{n:'TCS NQT',g:'Coding contests',f:'Hiring and programming assessment',u:'https://nqtprograms.tcsionhub.in/'},
-{n:'Codeforces rounds',g:'Coding contests',f:'Div. 2 and Div. 3 rated rounds',u:'https://codeforces.com/contests'},
-{n:'CodeChef Starters',g:'Coding contests',f:'Weekly rated contests',u:'https://www.codechef.com/contests'},
-{n:'Techfest, IIT Bombay',g:'College fests and series',f:'Annual tech fest with many competitions',u:'https://www.techfest.org/'},
-{n:'hackCBS',g:'College fests and series',f:'India student hackathon, check the current edition',u:gs('hackCBS hackathon')},
-{n:'Hack This Fall',g:'College fests and series',f:'Community hackathon, earlier edition was 48 hours',u:gs('Hack This Fall hackathon')},
-{n:'Global AI Agents Hack 2026',g:'Hackathon directories',f:'AI-agent theme, check the live listing',u:gs('Global AI Agents Hack 2026')},
-{n:'Hackathon Radar',g:'Hackathon directories',f:'Live directory with remote, student, beginner and AI filters',u:gs('Hackathon Radar')},
-{n:'HackathonFinder: AI and ML',g:'Hackathon directories',f:'Live AI/ML list with online and beginner filters',u:gs('HackathonFinder AI ML hackathons')},
-{n:'NextKnock: AI and ML',g:'Hackathon directories',f:'Live AI/ML list',u:gs('NextKnock AI ML hackathons')},
-{n:'DevSafar',g:'Hackathon directories',f:'Competitive-programming contest tracker',u:gs('DevSafar contests')}
-].forEach(function(r){R.push(r)});
-
 var IST='Asia/Kolkata';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -522,8 +411,7 @@ function pad(n){return (n<10?'0':'')+n}
 function ms(h){return Date.parse(h.d)}
 function left(h){return ms(h)-Date.now()}
 function hkey(h){return dkey(new Date(ms(h)))}
-function leftTxt(m,h){
-  if(h&&h.lbl){if(m<=0)return 'Ended';var q=Math.floor(m/864e5);return q<1?'Ends today':'Ends in '+q+(q===1?' day':' days')}
+function leftTxt(m){
   if(m<=0)return 'Closed';
   var hrs=Math.floor(m/36e5);if(hrs<24)return hrs<=1?'Closes within the hour':'Closes in '+hrs+' hours';
   var dd=Math.floor(m/864e5);return dd+(dd===1?' day left':' days left');
@@ -551,14 +439,14 @@ function sortBy(list){
 }
 function card(h){
   var m=left(h),t=tone(m),d=new Date(ms(h)),past=m<=0,tr=isTracked(h);
-  var when=h.dOnly?(h.lbl?'Start times are on the contest page.':'No time stated, so treated as end of day IST.'):fmt(d,{hour:'numeric',minute:'2-digit',hour12:true})+' IST.'+(h.tz?' Organizer’s time: '+h.tz+'.':'');
+  var when=h.dOnly?'No time stated, so treated as end of day IST.':fmt(d,{hour:'numeric',minute:'2-digit',hour12:true})+' IST.'+(h.tz?' Organizer’s time: '+h.tz+'.':'');
   var rows='<dt>Event</dt><dd>'+esc(h.ev)+'</dd>'+(h.team?'<dt>Team size</dt><dd>'+esc(h.team)+'</dd>':'')+'<dt>Eligibility</dt><dd>'+esc(h.elig||'Check the official rules')+'</dd>';
-  return '<article class="hk t-'+t+'" data-dl="'+ms(h)+'"'+(h.lbl?' data-end="1"':'')+'><div class="stub" aria-hidden="true"><i>'+esc(fmt(d,{month:'short'}))+'</i><b data-oc="1">'+esc(fmt(d,{day:'numeric'}))+'</b><span>'+esc(fmt(d,{weekday:'short'}))+'</span></div>'+
-    '<div class="hk-main"><div class="hk-top"><span class="cd">'+esc(leftTxt(m,h))+'</span>'+(h.fit?'<span class="htag pick">Top pick</span>':'')+
+  return '<article class="hk t-'+t+'"><div class="stub" aria-hidden="true"><i>'+esc(fmt(d,{month:'short'}))+'</i><b data-oc="1">'+esc(fmt(d,{day:'numeric'}))+'</b><span>'+esc(fmt(d,{weekday:'short'}))+'</span></div>'+
+    '<div class="hk-main"><div class="hk-top"><span class="cd">'+esc(leftTxt(m))+'</span>'+(h.fit?'<span class="htag pick">Top pick</span>':'')+
     '<span class="htag '+(h.o?'ok':'warn')+'">'+(h.o?'Official page':'Third-party listing, verify')+'</span><span class="htag">'+esc(h.cat)+'</span></div>'+
-    '<h3>'+esc(h.n)+'</h3><p class="hk-when">'+(h.lbl||'Deadline')+' '+esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/,/g,''))+'. '+esc(when)+'</p>'+
+    '<h3>'+esc(h.n)+'</h3><p class="hk-when">Deadline '+esc(fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/,/g,''))+'. '+esc(when)+'</p>'+
     '<dl>'+rows+'</dl><p class="hk-note">'+esc(h.note)+'</p>'+
-    '<div class="hk-act"><a class="btn alt" href="'+esc(h.u)+'" target="_blank" rel="noopener noreferrer">'+(h.s?'Search for the page ↗':'Open page ↗')+'</a>'+
+    '<div class="hk-act"><a class="btn alt" href="'+esc(h.u)+'" target="_blank" rel="noopener noreferrer">Open page ↗</a>'+
     (past?'':'<button type="button" class="btn'+(tr?' on':'')+'" data-track="'+esc(h.id)+'"'+(tr?' disabled':'')+'>'+(tr?'Tracking in Projects':'Track this')+'</button>')+'</div></div></article>';
 }
 function renderList(){
@@ -624,7 +512,7 @@ function renderRec(){
 }
 function renderHack(){
   var open=H.filter(function(h){return left(h)>0});
-  $('hsub').textContent=open.length+' events open now (hackathons, ICPC and contests) and '+R.length+' recurring programs to watch. Last checked '+fmt(new Date(CHECKED+'T12:00:00+05:30'),{day:'numeric',month:'long',year:'numeric'})+'. All times are in IST.';
+  $('hsub').textContent=open.length+' hackathons open now and '+R.length+' recurring programs to watch. Last checked '+fmt(new Date(CHECKED+'T12:00:00+05:30'),{day:'numeric',month:'long',year:'numeric'})+'. All times are in IST.';
   $('hbanner').innerHTML=stale()?'<div class="banner" role="status"><b>This list is more than '+STALE_DAYS+' days old.</b> Deadlines may have changed or new hackathons may be open. Check each page before you rely on a date.</div>':'';
   var cats=['all'].concat(H.map(function(h){return h.cat}).filter(function(c,i,a){return a.indexOf(c)===i}).sort());
   var hc=$('hc');if(hc.options.length!==cats.length){hc.innerHTML=cats.map(function(c){return '<option value="'+esc(c)+'">'+(c==='all'?'All topics':esc(c))+'</option>'}).join('');hc.value=HC}
@@ -635,7 +523,7 @@ function renderHack(){
   document.querySelectorAll('.chip[data-f="week"],.chip[data-f="official"]').forEach(function(c){c.hidden=HV==='rec'});
   if(HV==='list')renderList();else if(HV==='cal')renderCal();else renderRec();
   $('halso').innerHTML='Looking for open-source programs, GSoC, Hacktoberfest or fellowships? Open the separate <b>Programs</b> tab in Work.';
-  $('hfine').textContent='Listings from Unstop, Jamao, Hackathon Radar and news sites, and cards that open a search, are marked “verify”. Dates that were listed only as “starts soon” use a placeholder, so check the page. Confirm dates, eligibility and team rules on the organizer’s page before you register.';
+  $('hfine').textContent='Listings from Unstop, Jamao, Hackathon Radar and news sites are marked “verify”. Confirm dates, eligibility and team rules on the organizer’s page before you register.';
 }
 function trackHack(id){
   var h=H.find(function(x){return x.id===id});if(!h||left(h)<=0)return;
@@ -722,7 +610,6 @@ if(VIEW==='programs'||VIEW==='all')$('pgf').src='opportunities.html?embed=1&only
 addEventListener('message',function(e){var d=e.data;if(d&&d.opaiH&&d.k==='programs'&&e.source===$('pgf').contentWindow)$('pgf').style.height=Math.max(300,d.opaiH+8)+'px'});
 })();
 </script>
-<script src="hack-fx.js" defer></script>
 <script src="opai-shell.js?v=11" defer></script>
 <script src="guide.js" defer></script>
 <script src="karna-popup.js" defer></script>

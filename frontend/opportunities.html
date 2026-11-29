@@ -184,6 +184,44 @@ html[data-theme=dark] .pill.Good,html[data-theme=dark] .fit.Good{background:#263
 html[data-theme=dark] .chip.warn,html[data-theme=dark] .pill.warn,html[data-theme=dark] .pill.Partial,html[data-theme=dark] .fit.Partial{background:#3a2f14;color:#f0cb7a}
 html[data-theme=dark] .chip.bad,html[data-theme=dark] .pill.bad,html[data-theme=dark] .pill.Poor,html[data-theme=dark] .fit.Poor{background:#3a1f1b;color:#f5a396}
 html[data-theme=dark] .note,html[data-theme=dark] .banner.warn{background:#2d2616;border-color:#5a4a1f}html[data-theme=dark] .note,html[data-theme=dark] .banner.warn p{color:#ebd9a6}
+
+/* ---- UX polish (colors and fonts unchanged) ---- */
+details.tip{margin:0 0 14px;border:1px solid var(--opp-line);border-left:3px solid var(--opp-primary);border-radius:12px;background:var(--opp-card)}
+details.tip>summary{cursor:pointer;list-style:none;padding:9px 13px;font-size:13px;font-weight:650;display:flex;justify-content:space-between;gap:10px;color:var(--opp-ink);border-radius:12px}
+details.tip>summary::-webkit-details-marker{display:none}
+details.tip>summary:after{content:"Hide";font-weight:500;color:var(--opp-muted);font-size:12px}
+details.tip:not([open])>summary:after{content:"Show"}
+details.tip>p{margin:0;padding:0 13px 11px;font-size:13.5px;line-height:1.45;color:var(--opp-muted)}
+details.tip>p b{color:var(--opp-ink);font-weight:650}
+details.tip>.how{margin:0;padding:0 13px 12px}
+.tabs button{transition:background .2s,color .2s,box-shadow .2s}
+.tabs button[aria-selected=true]{box-shadow:0 4px 12px -5px rgba(52,58,45,.5)}
+.opp{transition:border-color .15s,box-shadow .2s,transform .2s}
+.opp:hover{transform:translateY(-2px)}
+.opp.urgent{box-shadow:inset 3px 0 0 var(--opp-warn)}
+.fit{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.opp:hover .fit{transform:scale(1.07)}
+.count{transition:transform .15s,border-color .15s,box-shadow .2s}.count:hover{transform:translateY(-2px);box-shadow:0 6px 14px -8px rgba(24,32,28,.3)}
+.banner.next{box-shadow:0 8px 22px -16px rgba(52,58,45,.5)}
+button.b.loading{pointer-events:none}
+button.b.loading::after{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:oppSpin .6s linear infinite}
+#view.anim .opp,#view.anim .card,#view.anim .stat,#view.anim .group-h,#view.anim .sec,#view.anim details.tip,#view.anim details.fold,#view.anim .ok-line{animation:oppIn .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--n,0)*45ms)}
+#view.anim .bar i b{animation:oppGrow .9s cubic-bezier(.2,.8,.2,1) .2s both;transform-origin:left}
+.modal.on{animation:oppFade .2s ease-out}.modal.on>div{animation:oppPop .28s cubic-bezier(.2,.8,.2,1)}
+.toast{animation:oppToast .25s ease-out}
+@keyframes oppIn{from{opacity:0;transform:translateY(14px)}}
+@keyframes oppPop{from{opacity:0;transform:translateY(12px) scale(.98)}}
+@keyframes oppFade{from{opacity:0}}
+@keyframes oppGrow{from{transform:scaleX(0)}}
+@keyframes oppSpin{to{transform:rotate(1turn)}}
+@keyframes oppToast{from{opacity:0;transform:translate(-50%,10px)}}
+
+.stale{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:var(--opp-well);color:var(--opp-muted);font-size:12.5px;font-weight:600}
+.stale span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--opp-coral);margin-right:8px;animation:oppPulse 1.2s ease-in-out infinite}
+.stale.err span:before{animation:none}
+@keyframes oppPulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};if(!/[?&]embed=1/.test(location.search)){var s=document.createElement("script");s.defer=true;s.src="/_vercel/insights/script.js";document.head.appendChild(s)}</script>
 
@@ -201,14 +239,14 @@ html[data-theme=dark] .note,html[data-theme=dark] .banner.warn{background:#2d261
     </div>
   </header>
   <section id="hero" aria-label="Overview"></section>
-  <ol class="how" aria-label="How this page works">
+  <details class="tip" id="howtip" open><summary>How this page works</summary><ol class="how" aria-label="How this page works">
     <li><span><b>Find</b>Add a role you found, or look up professors.</span></li>
     <li><span><b>Check fit</b>OPAI compares it with your profile.</span></li>
     <li><span><b>Apply or email</b>You send it yourself after reviewing.</span></li>
     <li><span><b>Track</b>Deadlines and replies stay in one place.</span></li>
-  </ol>
+  </ol></details>
   <div class="tabs-wrap"><div class="tabs" role="tablist" aria-label="Internship workspace sections" id="tabs"></div></div>
-  <section id="view" aria-live="polite" aria-busy="true"></section>
+  <section id="view" role="tabpanel" tabindex="-1" aria-live="polite" aria-busy="true"></section>
   <p class="trust">OPAI never sends an email or submits an application for you. You review every message, and you mark every application as submitted yourself.</p>
 </main>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Details"><div id="mbody"></div></div>
@@ -226,7 +264,7 @@ html[data-theme=dark] .note,html[data-theme=dark] .banner.warn{background:#2d261
    user approves the exact text (hash-bound), and "Applied" needs the user to confirm they submitted it themselves.
    ===================================================================================== */
 const $ = (id) => document.getElementById(id);
-const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const API = (store.get('opa_api_base') || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8000' : 'https://opa-52ug.onrender.com')).replace(/\/+$/, '');
 if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('embed');
 const ONLY_PROGRAMS = /[?&]only=programs(&|$)/.test(location.search);
@@ -349,22 +387,28 @@ function resumeAfterLogin() {
 /* ---------- modal + confirm ---------- */
 function modal(html) {
   if (!$('modal').classList.contains('on')) returnFocus = document.activeElement;
-  $('mbody').innerHTML = html; $('modal').classList.add('on');
+  $('mbody').innerHTML = html; $('modal').classList.add('on'); $('main').inert = true; document.body.style.overflow = 'hidden';
   const h = $('mbody').querySelector('h2'); if (h) { h.id = 'opp-modal-h'; $('modal').setAttribute('aria-labelledby', 'opp-modal-h'); }
   const f = $('mbody').querySelector('[autofocus],input:not([type=hidden]):not([type=checkbox]),textarea,select'); if (f) setTimeout(() => { try { f.focus({ preventScroll: true }); } catch (e) {} }, 0);
 }
-function closeModal() { $('modal').classList.remove('on'); if (returnFocus && returnFocus.isConnected) { try { returnFocus.focus({ preventScroll: true }); } catch (e) {} } returnFocus = null; }
+function closeModal() { $('modal').classList.remove('on'); $('main').inert = false; document.body.style.overflow = ''; if (returnFocus && returnFocus.isConnected) { try { returnFocus.focus({ preventScroll: true }); } catch (e) {} } returnFocus = null; }
 function ask(title, message, okLabel, danger) {
   return new Promise((res) => {
     askResolve = res;
     $('askbody').innerHTML = `<h2>${esc(title)}</h2><p class="mut lead">${esc(message)}</p><div class="foot"><button class="b ${danger ? 'dng' : ''}" id="ask_ok" type="button">${esc(okLabel || 'Confirm')}</button><button class="b alt" id="ask_no" type="button">Cancel</button></div>`;
-    $('ask').classList.add('on');
+    $('ask').classList.add('on'); $('modal').inert = true;
     $('ask_no').onclick = () => closeAsk(false); $('ask_ok').onclick = () => closeAsk(true); $('ask_no').focus();
   });
 }
-function closeAsk(v) { $('ask').classList.remove('on'); const r = askResolve; askResolve = null; if (r) r(v); }
+function closeAsk(v) { $('ask').classList.remove('on'); $('modal').inert = false; const r = askResolve; askResolve = null; if (r) r(v); }
 $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
 $('ask').addEventListener('click', (e) => { if (e.target === $('ask')) closeAsk(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const d = $('ask').classList.contains('on') ? $('askbody') : $('modal').classList.contains('on') ? $('mbody') : null; if (!d) return;
+  const f = Array.from(d.querySelectorAll('a[href],button:not(:disabled),input:not([type=hidden]):not(:disabled),select,textarea,summary')).filter((x) => x.offsetParent !== null); if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if ($('ask').classList.contains('on')) { e.preventDefault(); closeAsk(false); } else if ($('modal').classList.contains('on')) { e.preventDefault(); closeModal(); } });
 
 /* ---------- overview (next step, counters, profile nudge) ---------- */
@@ -376,7 +420,7 @@ function goTarget(link) {                                  // links from the bac
 async function loadHero() {
   if (ONLY_PROGRAMS) return;
   const [s, p] = await Promise.all([api('/v1/opp/summary').catch(() => null), api('/v1/opp/profile').catch(() => null)]);
-  S.summary = s; S.profile = p; renderTabs();
+  if (!s && !p) return; S.summary = s; S.profile = p; renderTabs();
   const parts = [];
   if (p && !p.is_confirmed) parts.push(`<div class="banner warn"><p><b>Confirm your profile</b> so matches are accurate. Until then every match is provisional.</p><button class="b" type="button" data-act="profile">Confirm profile</button></div>`);
   if (s) {
@@ -388,11 +432,13 @@ async function loadHero() {
       .filter((x) => Number(s[x[0]]) > 0).map((x) => `<button class="count ${x[3] ? 'hot' : ''}" type="button" data-act="go" data-go="${x[2]}"><strong>${Number(s[x[0]])}</strong><span>${x[1]}</span></button>`);
     if (c.length) parts.push(`<div class="counts">${c.join('')}</div>`);
   }
-  $('hero').innerHTML = parts.join('');
+  const hh = parts.join(''); $('hero').innerHTML = hh; cacheSet('hero', hh);
 }
 function renderTabs() {
   const s = S.summary || {}, badge = { discover: Number(s.strong_to_review) || 0, outreach: (Number(s.drafts_awaiting_approval) || 0) + (Number(s.followups_due) || 0) };
   $('tabs').innerHTML = TABS.map((t) => { const on = t[0] === S.tab; return `<button type="button" role="tab" id="opp-tab-${t[0]}" aria-controls="view" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-act="tab" data-t="${t[0]}">${esc(t[1])}${badge[t[0]] ? `<span class="dot" aria-label="${badge[t[0]]} need attention">${badge[t[0]]}</span>` : ''}</button>`; }).join('');
+  $('view').setAttribute('aria-labelledby', 'opp-tab-' + S.tab);
+  const on = $('tabs').querySelector('[aria-selected=true]'); if (on) $('tabs').scrollLeft = on.offsetLeft - ($('tabs').clientWidth - on.offsetWidth) / 2;
 }
 
 /* ---------- profile ---------- */
@@ -524,18 +570,18 @@ async function emailFind() {
 const eligShort = (t) => { t = String(t || ''); if (/^Does not/.test(t)) return ['May not be eligible', 'bad']; if (/^Appears eligible so far/.test(t)) return ['Eligible so far', 'warn']; if (/^Appears eligible/.test(t)) return ['Eligible', 'good']; return ['No rules listed', '']; };
 function oppRow(o) {
   const b = o.brief || {}, el = eligShort((b.eligibility || {}).summary), where = [o.location, o.work_mode].filter(Boolean).join(' · ');
-  return `<article class="opp" data-card="opp" data-id="${esc(o.id)}">
+  return `<article class="opp${b.days_left != null && b.days_left >= 0 && b.days_left <= 3 ? ' urgent' : ''}" data-card="opp" data-id="${esc(o.id)}">
     <div class="fit ${esc(b.match)}" title="How well your confirmed skills match this role"><b>${esc(b.match || '–')}</b><small>fit</small></div>
     <div class="opp-main"><h3><button class="linkbtn" type="button" data-act="opp.detail" data-id="${esc(o.id)}">${esc(o.title)}</button></h3>
       <div class="mut">${esc(o.organization)}${where ? ' · ' + esc(where) : ''}</div>
-      <div class="meta">${dueChip(o.deadline, b.days_left)}<span class="chip ${el[1]}">${esc(el[0])}</span><span class="chip">Prep ~${esc(b.estimated_prep_minutes || 45)} min</span></div></div>
-    <div class="opp-act"><button class="b" type="button" data-act="opp.track" data-id="${esc(o.id)}">Track</button><button class="b alt" type="button" data-act="opp.detail" data-id="${esc(o.id)}">Details</button></div></article>`;
+      <div class="meta">${dueChip(o.deadline, b.days_left)}<span class="chip ${el[1]}">${esc(el[0])}</span><span class="chip">About ${esc(b.estimated_prep_minutes || 45)} min to prepare</span></div></div>
+    <div class="opp-act"><button class="b" type="button" data-act="opp.track" data-id="${esc(o.id)}" title="Add to Your applications">Start tracking</button><button class="b alt" type="button" data-act="opp.detail" data-id="${esc(o.id)}">Details</button></div></article>`;
 }
 async function oppDetail(id) {
   const b = await api('/v1/opp/opportunities/' + id + '/brief'), sg = b.signals || {}, md = b.match_detail || {}, el = b.eligibility || {}, src = safeHref((b.source || {}).url);
   const checks = (el.checks || []).map((c) => `<li class="${esc(c.status)}"><i>${c.status === 'met' ? '✓' : c.status === 'unmet' ? '✕' : '?'}</i><span>${esc(c.requirement)}<br><span class="mut">${esc(c.why)}</span></span></li>`).join('');
   modal(`<h2>${esc(b.title)}</h2><p class="mut">${esc(b.organization)}</p>
-    <div class="row" style="margin:12px 0"><span class="pill ${esc(b.match)}">${esc(b.match)} fit</span>${dueChip(b.deadline, b.days_left)}<span class="chip">Prep ~${esc(b.estimated_prep_minutes)} min</span></div>
+    <div class="row" style="margin:12px 0"><span class="pill ${esc(b.match)}">${esc(b.match)} fit</span>${dueChip(b.deadline, b.days_left)}<span class="chip">About ${esc(b.estimated_prep_minutes)} min to prepare</span></div>
     <div class="banner next" style="margin-bottom:14px"><div><span class="eyebrow">Next step</span><p>${esc(b.recommended_next_step)}</p></div></div>
     <div class="sec" style="margin-top:6px"><h2 style="font-size:15px">Eligibility</h2></div><p style="font-size:14px">${esc(el.summary)}</p>${checks ? `<ul class="checks">${checks}</ul>` : ''}
     <div class="sec"><h2 style="font-size:15px">Why it fits</h2></div>${list((sg.profile_match || []))}
@@ -645,9 +691,11 @@ function pgCard(p) {
     <div class="row">${primary}<button class="b alt sm" type="button" data-act="pg.track" data-id="${esc(c.id)}" data-cur="${esc(c.participation)}">Participation: ${esc(c.participation)}</button><span style="flex:1"></span><button class="b dng sm" type="button" data-act="pg.remove" data-id="${esc(p.id)}">Remove</button></div></div>`;
 }
 V.programs = async () => {
-  const [r, cat, ty] = await Promise.all([api('/v1/opp/programs' + (S.progType ? '?type=' + encodeURIComponent(S.progType) : '')), api('/v1/opp/programs/catalog'), api('/v1/opp/programs/types')]);
-  const sel = `<select id="pg_type" aria-label="Filter by type" style="width:auto;min-width:170px"><option value="">All types</option>${ty.types.map((t) => `<option value="${esc(t.key)}" ${S.progType === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>`;
-  const more = (cat.items || []).filter((c) => !c.already_added);
+  const q = new URLSearchParams({ include_catalog: 'true', include_types: 'true' });
+  if (S.progType) q.set('type', S.progType);
+  const r = await api('/v1/opp/programs?' + q.toString()), ty = r.types || [], cat = r.catalog || [];
+  const sel = `<select id="pg_type" aria-label="Filter by type" style="width:auto;min-width:170px"><option value="">All types</option>${ty.map((t) => `<option value="${esc(t.key)}" ${S.progType === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>`;
+  const more = cat.filter((c) => !c.already_added);
   return `<div class="sec"><h2>Programs you track</h2><div class="row">${sel}<button class="b alt sm" type="button" data-act="pg.addform">Add a program</button></div></div>
     <p class="hint" style="margin:-4px 0 12px">Dates count as confirmed only after you check the organizer's own page. OPAI never registers or submits for you.</p>` +
     (r.items.length ? r.items.map(pgCard).join('') : '<div class="ok-line">You are not tracking any program yet. Pick one from the list below.</div>') +
@@ -879,8 +927,8 @@ document.addEventListener('click', async (e) => {
   }
   const fn = ACTIONS[el.dataset.act]; if (!fn || el.disabled) return;
   S.act = el.dataset.act; if (el.tagName === 'A' && el.dataset.act === 'tab') e.preventDefault();
-  const busy = el.tagName === 'BUTTON' && !/^(tab|go|close|filter\.|add\.mode)/.test(el.dataset.act); if (busy) el.disabled = true;
-  try { await fn(el); } catch (err) { toast(err.message); } finally { if (busy && el.isConnected) el.disabled = false; }
+  const busy = el.tagName === 'BUTTON' && !/^(tab|go|close|filter\.|add\.mode)/.test(el.dataset.act); if (busy) { el.disabled = true; el.classList.add('loading'); }
+  try { await fn(el); } catch (err) { toast(err.message); } finally { if (busy && el.isConnected) { el.disabled = false; el.classList.remove('loading'); } }
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'pg_type') { S.progType = e.target.value; render(); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'fc_q') { e.preventDefault(); S.facLimit = 20; facSearch(); } });
@@ -890,9 +938,35 @@ $('tabs').addEventListener('keydown', (e) => {
   i = e.key === 'Home' ? 0 : e.key === 'End' ? b.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : b.length - 1)) % b.length; e.preventDefault(); const k = b[i].dataset.t; switchTab(k); requestAnimationFrame(() => { const t = $('opp-tab-' + k); if (t) t.focus(); });
 });
 
+/* ---------- instant loading: show the last view at once, refresh in the background ---------- */
+const CK = () => 'opai_sess:opp:' + (store.get('opai_sc_email') || '').trim().toLowerCase() + ':';   // opai_sess: keys are wiped by sign-out
+function cacheGet(k) { if (!store.get('opai_sc_email')) return null; try { const o = JSON.parse(localStorage.getItem(CK() + k) || 'null'); return o && o.h && Date.now() - o.t < 7 * 864e5 ? o : null; } catch (e) { return null; } }
+function cacheSet(k, h) { if (!store.get('opai_sc_email')) return; try { localStorage.setItem(CK() + k, JSON.stringify({ t: Date.now(), h })); } catch (e) {} }
+const STALE = '<div class="stale" role="status"><span>Showing your last saved view. Updating…</span></div>';
+const waitHtml = () => '<div class="skel"></div><div class="skel"></div><div class="skel"></div><p class="mut" id="waitmsg" style="text-align:center;margin-top:8px"></p>';
+function startWait(version) {                              // no blank wait: say what is happening, and offer a retry
+  const t0 = Date.now(), iv = setInterval(() => {
+    const m = $('waitmsg'); if (!m || version !== renderVersion) { clearInterval(iv); return; }
+    const sec = (Date.now() - t0) / 1000, st = sec < 4 ? 0 : sec < 20 ? 1 : 2;
+    if (m.dataset.s === String(st)) return; m.dataset.s = String(st);
+    m.innerHTML = st === 0 ? '' : st === 1 ? 'Waking up the server. The first load after a quiet period can take up to a minute.' : 'Still waking up. This is normal on a quiet server. <button class="b alt sm" type="button" data-act="retry">Try again</button>';
+  }, 1000);
+  return () => clearInterval(iv);
+}
 /* ---------- routing + render ---------- */
+function tipHtml(tab) {                                    // first visit: open. After that: one quiet line you can reopen
+  const k = 'opai_int_tip_' + tab, seen = store.get(k); if (!seen) store.set(k, '1');
+  return `<details class="tip"${seen ? '' : ' open'}><summary>About this tab</summary><p>${TABHELP[tab]}</p></details>`;
+}
+function animateView() {
+  const v = $('view'); v.classList.remove('anim'); if (!S.anim) return; S.anim = false;
+  v.querySelectorAll('.opp,.card,.stat,.group-h,.sec,details.tip,details.fold,.ok-line').forEach((n, i) => n.style.setProperty('--n', Math.min(i, 10)));
+  void v.offsetWidth; v.classList.add('anim');
+}
+function initTips() { const h = $('howtip'); if (!h) return; if (store.get('opai_int_how')) h.open = false; else store.set('opai_int_how', '1'); }
+
 function go(target) { const p = String(target).split('#'); S.scrollTo = p[1] || null; switchTab(p[0]); }
-function switchTab(k) { const a = ALIAS[k]; if (!a) return; if (a[1] && !S.scrollTo) S.scrollTo = a[1]; S.tab = a[0]; history.replaceState(null, '', '#' + a[0]); render(); }
+function switchTab(k) { const a = ALIAS[k]; if (!a) return; S.anim = true; if (a[1] && !S.scrollTo) S.scrollTo = a[1]; S.tab = a[0]; history.replaceState(null, '', '#' + a[0]); render(); }
 addEventListener('hashchange', () => { if (ONLY_PROGRAMS) return; const a = ALIAS[(location.hash || '').slice(1)]; if (a && (a[0] !== S.tab)) { if (a[1]) S.scrollTo = a[1]; S.tab = a[0]; render(); } });
 addEventListener('storage', (e) => {
   if (e.key !== 'opai_sc_email') return;
@@ -901,28 +975,37 @@ addEventListener('storage', (e) => {
 });
 async function render() {
   const version = ++renderVersion, tab = S.tab; renderTabs();
-  $('view').setAttribute('aria-busy', 'true'); $('view').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
-  const wake = setTimeout(() => { if (version === renderVersion && $('view').getAttribute('aria-busy') === 'true') $('view').insertAdjacentHTML('beforeend', '<p class="mut" style="text-align:center;margin-top:8px">Waking up the server. The first load after a quiet period can take up to a minute.</p>'); }, 6000);
+  const view = $('view'), cached = cacheGet(tab), tip = TABHELP[tab] ? tipHtml(tab) : '';
+  view.setAttribute('aria-busy', 'true');
+  if (cached) { view.innerHTML = tip + STALE + cached.h; animateView(); } else view.innerHTML = waitHtml();
+  const stopWait = cached ? () => {} : startWait(version);
   try {
     await ensureUser(); if (version !== renderVersion) return;
     const html = await V[tab](); if (version !== renderVersion) return;
-    $('view').innerHTML = (TABHELP[tab] ? `<p class="tabhelp">${TABHELP[tab]}</p>` : '') + html;
+    view.innerHTML = tip + html; if (!cached) animateView(); else view.classList.remove('anim'); cacheSet(tab, html);
     if (tab === 'professors' && S.facOpen) facSearch();
     if (S.scrollTo) { const t = $(S.scrollTo); S.scrollTo = null; if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   } catch (e) {
     if (version !== renderVersion) return;
-    $('view').innerHTML = e.auth ? `<div class="card empty"><h2>Please sign in</h2><p>${esc(e.message)}</p><button class="b" type="button" data-act="signin">Sign in</button></div>`
+    if (cached) {                                          // keep what they can already see; just explain
+      const bar = view.querySelector('.stale');
+      if (bar) { bar.className = 'stale err'; bar.innerHTML = e.auth ? '<span>Sign in to update. Showing your last saved view.</span><button class="b sm" type="button" data-act="signin">Sign in</button>' : '<span>Could not update. Showing your last saved view.</span><button class="b alt sm" type="button" data-act="retry">Try again</button>'; }
+      return;
+    }
+    view.innerHTML = e.auth ? `<div class="card empty"><h2>Please sign in</h2><p>${esc(e.message)}</p><button class="b" type="button" data-act="signin">Sign in</button></div>`
       : `<div class="card empty"><h2>Could not load this section</h2><p>${esc(e.message)}</p><button class="b alt" type="button" data-act="retry">Try again</button></div>`;
-  } finally { clearTimeout(wake); if (version === renderVersion) $('view').setAttribute('aria-busy', 'false'); }
+  } finally { stopWait(); if (version === renderVersion) view.setAttribute('aria-busy', 'false'); }
 }
 async function refresh() { await render(); loadHero().catch(() => {}); }
 
 (function init() {
+  S.anim = true; initTips();
   const a = ALIAS[(location.hash || '').slice(1)];
   if (ONLY_PROGRAMS) S.tab = 'programs';
   else if (a) { S.tab = a[0]; S.scrollTo = a[1] || null; }
-  $('view').setAttribute('aria-busy', 'true'); $('view').innerHTML = '<div class="skel"></div><div class="skel"></div><p class="mut" style="text-align:center">Loading… the server may take a few seconds to wake up.</p>';
-  ensureUser().then(() => { resumeAfterLogin(); render(); loadHero().catch(() => {}); }).catch((e) => { renderTabs(); $('view').innerHTML = `<div class="card empty"><h2>${e.auth ? 'Please sign in' : 'Could not open your workspace'}</h2><p>${esc(e.message)}</p>${e.auth ? '<button class="b" type="button" data-act="signin">Sign in</button>' : '<button class="b alt" type="button" data-act="retry">Try again</button>'}</div>`; $('view').setAttribute('aria-busy', 'false'); });
+  renderTabs(); if (store.get('opai_sc_email')) resumeAfterLogin();
+  const hc = cacheGet('hero'); if (hc) $('hero').innerHTML = hc.h;
+  render(); loadHero().catch(() => {});
 })();
 })();
 </script>
