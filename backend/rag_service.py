@@ -52,7 +52,7 @@ ALL_SOURCE_TYPES = (RESUME, PROJECT, REFLECTION, OUTREACH, COVER_LETTER, ACADEMI
 # ------------------------------------------------------------------ embedding
 FASTEMBED_TAG = "bge-small-en-v1.5"
 HASH_DIM = 512
-HASH_TAG = f"hash-{HASH_DIM}-s1"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
+HASH_TAG = f"hash-{HASH_DIM}-s2"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
 
 _fe_model = None
 _fe_failed = False
@@ -118,7 +118,7 @@ _STOP = set(
     "as i my me we our you your they their he she his her its into over under about can could should "
     "would will do does did have has had not no yes so if then than also just more most some any all".split()
 )
-_TOKEN = re.compile(r"[a-z0-9][a-z0-9+#\-]*")
+_TOKEN = re.compile(r"[^\W_][\w+#\-]*", re.UNICODE)
 
 
 def _stem(t: str) -> str:
@@ -146,6 +146,16 @@ def _hash_embed(text: str) -> List[float]:
         h = zlib.crc32(t.encode())
         sign = 1.0 if (h >> 16) & 1 else -1.0
         feats[h % HASH_DIM] = feats.get(h % HASH_DIM, 0.0) + sign * (1.0 + math.log(c))
+        # Preserve shared character fragments for Telugu and other scripts in
+        # the lightweight fallback, where exact token matches are too brittle.
+        if not t.isascii():
+            padded = f"^{t}$"
+            for n in (2, 3):
+                for i in range(max(0, len(padded) - n + 1)):
+                    gram = padded[i:i + n]
+                    gh = zlib.crc32(("char:" + gram).encode())
+                    gsign = 1.0 if (gh >> 16) & 1 else -1.0
+                    feats[gh % HASH_DIM] = feats.get(gh % HASH_DIM, 0.0) + gsign * 0.12
     for a, b in zip(toks, toks[1:]):
         h = zlib.crc32(f"{a} {b}".encode())
         sign = 1.0 if (h >> 16) & 1 else -1.0

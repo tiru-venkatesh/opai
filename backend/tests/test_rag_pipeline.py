@@ -171,6 +171,13 @@ def test_phrase_match_rewards_ordered_terms():
     assert scores == [1.0, 0.0]
 
 
+def test_rag_tokenizer_preserves_telugu_and_mixed_language_terms():
+    import rag_service as rag
+    tokens = rag.tokenize("నేను Operating Systems చదువుతున్నాను")
+    assert "నేను" in tokens and any(t.startswith("operat") for t in tokens)
+    assert "system" in tokens and "చదువుతున్నాను" in tokens
+
+
 def test_notes_and_tasks_indexed(users):
     a, _ = users
     assert client.post("/v1/rag/notes", json={"user_id": a, "title": "Idea", "text": "Build a compiler fuzzing harness."}).status_code == 200
