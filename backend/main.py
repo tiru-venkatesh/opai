@@ -10,6 +10,7 @@ from fastapi import FastAPI, Depends, HTTPException, Request, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
 
@@ -124,6 +125,8 @@ def on_startup():
     try:
         import rag_service
         rag_service.warmup()             # embedder loads in the background; requests never wait for it
+        import faculty_search
+        faculty_search.warm()            # CSV + professor index built in the background, not on the first search
         import auth_guard
         if auth_guard.mode() != "off" and not auth_guard.local_bypass_enabled():
             auth_guard.warm_keys()
@@ -340,8 +343,17 @@ def dev_login(email: str, name: str = None, db: Session = Depends(get_db)):
             profile_setup_completed=False,   # new accounts go through onboarding; NULL = account predates it
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            # Two pages signed in at the same moment and both tried to create the account (email is unique).
+            # The loser used to get a 500 and the user saw "could not open your workspace"; reuse the winner's row.
+            db.rollback()
+            user = db.query(User).filter(func.lower(User.email) == email).first()
+            if not user:
+                raise HTTPException(status_code=503, detail="Could not open your workspace. Please try again.")
+        else:
+            db.refresh(user)
     elif name and user.name == "User":
         user.name = name
         db.commit()

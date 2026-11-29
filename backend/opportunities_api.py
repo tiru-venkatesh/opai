@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import lru_cache
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
@@ -39,6 +40,7 @@ TECH_TERMS = ["python", "pytorch", "tensorflow", "rag", "llm", "nlp", "machine l
               "node", "sql", "docker", "kubernetes", "aws", "java", "c++", "typescript", "javascript", "fastapi",
               "django", "flask", "computer vision", "data analysis", "git", "linux", "figma", "agents"]
 FOLLOWUP_DAYS = 7
+MAX_VISIBLE_OPPS = 300
 MAX_FOLLOWUPS_PER_CONTACT = 1
 
 
@@ -180,16 +182,24 @@ def _norm_skill(x: str) -> str:
     return re.sub(r"\s+", " ", str(x or "").strip().lower())
 
 
+@lru_cache(maxsize=4096)
+def _word_rx(term: str):
+    return re.compile(r"(?<![a-z0-9+#])" + re.escape(term) + r"(?![a-z0-9+#])")
+
+
 def _has(pool: Dict[str, str], tag: str) -> Optional[str]:
     """Evidence for a posting tag in the user's skills. Whole-word matches only, so "java" does not match
-    "javascript" and "react" does match "react native"."""
+    "javascript" and "react" does match "react native". Regexes are cached: this runs for every tag of every
+    opportunity on each list request, and recompiling them per call is what made /saved and /summary crawl."""
     tag = _norm_skill(tag)
     if not tag:
         return None
-    rx = re.compile(r"(?<![a-z0-9+#])" + re.escape(tag) + r"(?![a-z0-9+#])")
+    if tag in pool:
+        return pool[tag]
+    rx = _word_rx(tag)
     for k, src in pool.items():
         k = _norm_skill(k)
-        if k == tag or rx.search(k) or (len(k) > 3 and re.search(r"(?<![a-z0-9+#])" + re.escape(k) + r"(?![a-z0-9+#])", tag)):
+        if k == tag or rx.search(k) or (len(k) > 3 and _word_rx(k).search(tag)):
             return src
     return None
 
@@ -261,8 +271,19 @@ _SOURCES = {"linkedin_user_saved", "email_alert", "career_page", "faculty_page",
 def _find_dups(db: Session, uid: str, company: Optional[str], title: Optional[str], url: Optional[str]) -> List[Dict[str, Any]]:
     def n(s):
         return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
+    from sqlalchemy import func, or_
+    conds = []
+    if url:
+        conds.append(Opportunity.link == url)
+    if company and title:
+        conds.append(func.lower(Opportunity.company_or_lab).like("%" + n(company).split(" ")[0] + "%") if n(company) else None)
+    conds = [c for c in conds if c is not None]
+    if not conds:
+        return []
+    q = (db.query(Opportunity).filter((Opportunity.user_id == uid) | (Opportunity.user_id.is_(None)))
+         .filter(Opportunity.status != "Dismissed").filter(or_(*conds)).limit(200))
     out = []
-    for o in db.query(Opportunity).filter((Opportunity.user_id == uid) | (Opportunity.user_id.is_(None))).filter(Opportunity.status != "Dismissed").all():
+    for o in q.all():
         if (url and o.link and o.link == url) or (company and title and n(o.company_or_lab) == n(company) and n(o.title) == n(title)):
             out.append({"id": o.id, "title": o.title, "company": o.company_or_lab, "status": o.status})
     return out[:5]
@@ -347,8 +368,9 @@ def build_brief(db: Session, u: User, o: Opportunity, ctx: Optional[Dict[str, An
     view, pool = ctx["view"], ctx["pool"]
     prof, confirmed = view["profile"], view["is_confirmed"]
     tags = [t.lower() for t in (o.tags or [])]
-    matched = [(t, _has(pool, t)) for t in tags if _has(pool, t)]
-    gaps = [t for t in tags if not _has(pool, t)]
+    evidence = {t: _has(pool, t) for t in tags}          # one lookup per tag (was three)
+    matched = [(t, evidence[t]) for t in tags if evidence[t]]
+    gaps = [t for t in tags if not evidence[t]]
     fs = o.field_sources or {}
 
     verified = []
@@ -439,8 +461,12 @@ def build_brief(db: Session, u: User, o: Opportunity, ctx: Optional[Dict[str, An
 
 
 def _visible_opps(db: Session, uid: str):
+    # Bounded: shared feed rows (user_id NULL) are visible to everyone and the table only grows, so an unbounded
+    # .all() made every list/summary call slower as the feed filled up.
     return (db.query(Opportunity).filter(Opportunity.status == "New")
-            .filter((Opportunity.user_id == uid) | (Opportunity.user_id.is_(None))).all())
+            .filter((Opportunity.user_id == uid) | (Opportunity.user_id.is_(None)))
+            .order_by(Opportunity.deadline.is_(None), Opportunity.deadline.asc())
+            .limit(MAX_VISIBLE_OPPS).all())
 
 
 @router.get("/opportunities/{opportunity_id}/brief")
@@ -1144,13 +1170,17 @@ def reports(user_id: str, db: Session = Depends(get_db)):
     replied = db.query(OutreachHistory).filter(OutreachHistory.user_id == u.id, OutreachHistory.status == "Replied").count()
     bottlenecks = []
     cutoff = datetime.utcnow() - timedelta(days=10)
+    from sqlalchemy import func as _fn
+    ids = [a.id for a in apps]
+    last_at = dict(db.query(ApplicationEvent.application_id, _fn.max(ApplicationEvent.created_at))
+                   .filter(ApplicationEvent.application_id.in_(ids)).group_by(ApplicationEvent.application_id).all()) if ids else {}
     for st in ("Saved", "Reviewing", "Preparing", "Ready to submit"):
         stuck = 0
         for a in apps:
             if stage_of(a) != st:
                 continue
-            last = (db.query(ApplicationEvent).filter(ApplicationEvent.application_id == a.id).order_by(ApplicationEvent.created_at.desc()).first())
-            if last and last.created_at and last.created_at < cutoff:
+            last = last_at.get(a.id)
+            if last and last < cutoff:
                 stuck += 1
         if stuck:
             bottlenecks.append(f"{stuck} application(s) have sat in '{st}' for over 10 days.")

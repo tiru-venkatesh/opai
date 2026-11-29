@@ -163,6 +163,15 @@ input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 
     location.replace(fresh ? 'onboarding.html?next=' + encodeURIComponent(NEXT) : NEXT);
   }
   function lock(on) { busy = on; $('submit').disabled = on; $('google').disabled = on; }
+  /* The API only accepts verified emails (Google sign-in always is). An unverified password account used to be
+     sent straight into the app, where every call answered 401 and the page bounced back here in a loop. */
+  function needVerify(user) {
+    var to = user.email;
+    return user.sendEmailVerification().catch(function () {}).then(function () { return auth.signOut(); }).then(function () {
+      lock(false); setMode('in'); $('email').value = to || '';
+      msg('Almost there: we sent a verification link to ' + to + '. Open it, then log in here. (Check spam if you do not see it.)', true);
+    });
+  }
 
   $('tab-in').onclick = function () { setMode('in'); };
   $('tab-up').onclick = function () { setMode('up'); };
@@ -186,11 +195,11 @@ input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 
       lock(true); msg('');
       auth.createUserWithEmailAndPassword(email, pw).then(function (r) {
         var nm = $('name').value.trim();
-        return (nm ? r.user.updateProfile({ displayName: nm }) : Promise.resolve()).then(function () { finish(r.user, true); });
+        return (nm ? r.user.updateProfile({ displayName: nm }) : Promise.resolve()).then(function () { return needVerify(r.user); });
       }).catch(function (e) { lock(false); msg(errText(e)); });
     } else {
       lock(true); msg('');
-      auth.signInWithEmailAndPassword(email, pw).then(function (r) { finish(r.user, false); }, function (e) { lock(false); msg(errText(e)); });
+      auth.signInWithEmailAndPassword(email, pw).then(function (r) { if (!r.user.emailVerified) return needVerify(r.user); finish(r.user, false); }, function (e) { lock(false); msg(errText(e)); });
     }
   };
 
@@ -205,7 +214,19 @@ input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 
   try {
     firebase.initializeApp(CFG); auth = firebase.auth();
     /* Already signed in? Skip the form. (Not after an explicit logout: that clears the Firebase session first.) */
-    auth.onAuthStateChanged(function (u) { if (u && !busy && !q.get('out')) finish(u, false); });
+    auth.onAuthStateChanged(function (u) {
+      if (!u || busy || q.get('out')) return;
+      if (!u.emailVerified) return;                       /* password account not verified yet: stay on the form */
+      var now = Date.now(), t = [];
+      try { t = JSON.parse(sessionStorage.getItem('opai_skip') || '[]').filter(function (x) { return now - x < 30000; }); } catch (e) {}
+      if (t.length >= 2) {                                 /* the app keeps sending us back: the session is not accepted, so stop looping */
+        try { sessionStorage.removeItem('opai_skip'); } catch (e) {}
+        auth.signOut().then(function () { msg('Your session could not be confirmed. Please log in again.'); });
+        return;
+      }
+      t.push(now); try { sessionStorage.setItem('opai_skip', JSON.stringify(t)); } catch (e) {}
+      finish(u, false);
+    });
   } catch (e) { msg('Could not load the sign-in service. Check your connection and reload.'); }
 })();
 </script>

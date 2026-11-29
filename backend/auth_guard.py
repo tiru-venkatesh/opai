@@ -70,8 +70,8 @@ def _project() -> str:
     return os.getenv("FIREBASE_PROJECT_ID", "opagent-3ef8b")
 
 
-def _fetch_keys() -> Dict[str, object]:
-    """kid -> RSA public key, from Google's published certificates."""
+def _fetch_keys() -> Tuple[Dict[str, object], int]:
+    """(kid -> RSA public key, cache seconds) from Google's published certificates."""
     from cryptography.x509 import load_pem_x509_certificate
     with urllib.request.urlopen(CERTS_URL, timeout=5) as r:
         raw = json.loads(r.read().decode())
@@ -133,6 +133,8 @@ def verify_token(token: str) -> dict:
                             options={"require": ["exp", "iat", "sub"]})
     except ValueError:
         raise
+    except jwt.ExpiredSignatureError:
+        raise ValueError("expired")
     except Exception as e:
         raise ValueError(type(e).__name__)
     if not claims.get("email"):
@@ -222,7 +224,10 @@ class AuthGuard:
                     elif uid and await asyncio.to_thread(ownership.forbidden, path, uid):
                         problem = (404, "Not found.")             # someone else's row: same answer as a missing one
             except ValueError as e:
-                problem = (401, "Your session expired or is invalid. Sign in again.")
+                if str(e) == "email not verified":
+                    problem = (401, "Verify your email first: open the link we sent you, then log in again.")
+                else:
+                    problem = (401, "Your session expired or is invalid. Sign in again.")
                 log.warning("auth_guard token rejected on %s: %s", path, e)
 
         if problem:

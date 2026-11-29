@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import os
 import re
 import threading
@@ -65,22 +66,87 @@ def _doc_text(r: Dict[str, Any]) -> str:
     return f"{r['research_text']} {r['department']} {r['institute']}"
 
 
-def _index():
+def _tokens() -> List[List[str]]:
+    """BM25 tokens for every row. Cheap (tens of ms), so it is built inline once and cached."""
     with _lock:
-        if "idx" in _cache:
-            return _cache["idx"]
+        if "toks" not in _cache:
+            _cache["toks"] = [rag.tokenize(_doc_text(r)) for r in load_rows()]
+        return _cache["toks"]
+
+
+def _build_vectors() -> None:
+    """Embeds the whole dataset. This used to run INSIDE the first search request while holding the lock, so the
+    first 'find professors' click (and every other search queued behind it) stalled for as long as the embedder
+    took. It now runs once in a background thread; searches use keyword (BM25) ranking until it finishes."""
+    try:
         rows = load_rows()
-        toks = [rag.tokenize(_doc_text(r)) for r in rows]
+        if not rows:
+            return
+        vecs, tag = rag.embed_texts([_doc_text(r) or r["name"] for r in rows])
         try:
-            vecs, tag = rag.embed_texts([_doc_text(r) or r["name"] for r in rows]) if rows else ([], "none")
+            import numpy as np
+            m = np.asarray(vecs, dtype="float32")
+            n = np.linalg.norm(m, axis=1, keepdims=True)
+            n[n == 0] = 1.0
+            mat = m / n
         except Exception:
-            vecs, tag = [], "none"
-        _cache["idx"] = {"toks": toks, "vecs": vecs, "tag": tag}
-        return _cache["idx"]
+            mat = []
+            for v in vecs:
+                nv = math.sqrt(sum(x * x for x in v)) or 1.0
+                mat.append([x / nv for x in v])
+        _cache["vec"] = {"mat": mat, "tag": tag}
+    except Exception:
+        _cache["vec"] = {"mat": None, "tag": "none"}
+    finally:
+        _cache["vec_building"] = False
+
+
+def warm() -> None:
+    """Load the CSV, tokenise it and start the embedding in the background. Safe to call many times."""
+    def run():
+        try:
+            load_rows()
+            _tokens()
+        except Exception:
+            pass
+        _vectors()
+    threading.Thread(target=run, name="opa-faculty-warm", daemon=True).start()
+
+
+def _vectors():
+    """Cached embedding matrix, or None while it is still being built (never waits)."""
+    v = _cache.get("vec")
+    if v is not None:
+        return v
+    with _lock:
+        if not _cache.get("vec_building") and "vec" not in _cache:
+            _cache["vec_building"] = True
+            threading.Thread(target=_build_vectors, name="opa-faculty-embed", daemon=True).start()
+    return _cache.get("vec")
+
+
+def _cosines(qv: List[float], vec: Dict[str, Any], n: int) -> List[float]:
+    mat = vec.get("mat")
+    if mat is None or len(mat) != n:
+        return [0.0] * n
+    try:
+        import numpy as np
+        q = np.asarray(qv, dtype="float32")
+        nq = float(np.linalg.norm(q)) or 1.0
+        if getattr(mat, "shape", (0, 0))[1] != q.shape[0]:
+            return [0.0] * n
+        return np.clip(mat @ (q / nq), 0.0, None).tolist()
+    except Exception:
+        nq = math.sqrt(sum(x * x for x in qv)) or 1.0
+        if mat and len(mat[0]) != len(qv):
+            return [0.0] * n
+        return [max(0.0, sum(a * b for a, b in zip(row, qv)) / nq) for row in mat]
 
 
 def institutes() -> List[str]:
-    return sorted({r["institute"] for r in load_rows()})
+    if "institutes" not in _cache:
+        _cache["institutes"] = sorted({r["institute"] for r in load_rows()})
+    return _cache["institutes"]
 
 
 def search(query: str, institute: Optional[str] = None, limit: int = 10, include_on_leave: bool = False,
@@ -89,15 +155,19 @@ def search(query: str, institute: Optional[str] = None, limit: int = 10, include
     q = (query or "").strip()
     if not rows or not q:
         return []
-    idx = _index()
+    toks = _tokens()
     qt = rag.tokenize(q)
-    bm = rag.bm25_scores(qt, idx["toks"]) if qt else [0.0] * len(rows)
+    bm = rag.bm25_scores(qt, toks) if qt else [0.0] * len(rows)
     bmax = max(bm) or 1.0
     cos = [0.0] * len(rows)
-    if idx["vecs"]:
+    vec = _vectors()
+    if vec and vec.get("mat") is not None:
         try:
-            qv = rag.embed_one(q)
-            cos = [max(0.0, rag.cosine_similarity(qv, v)) for v in idx["vecs"]]
+            qvs, qtag = rag.embed_texts([q])
+            if qtag == vec["tag"]:                 # a hashed vector can never be compared with a model vector
+                cos = _cosines(qvs[0], vec, len(rows))
+            elif vec["tag"] == rag.HASH_TAG and not _cache.get("vec_building"):
+                _cache.pop("vec", None)            # the real embedder finished loading after we indexed: rebuild once
         except Exception:
             pass
     cmax = max(cos) or 1.0
@@ -110,7 +180,7 @@ def search(query: str, institute: Optional[str] = None, limit: int = 10, include
             continue
         if exclude_emails and r["email"] in exclude_emails:
             continue
-        matched = sorted(qset & set(idx["toks"][i]))
+        matched = sorted(qset & set(toks[i]))
         score = 0.65 * (bm[i] / bmax) + 0.35 * (cos[i] / cmax)
         if not matched and bm[i] <= 0:
             score *= 0.4            # embedding-only hits are weaker evidence
