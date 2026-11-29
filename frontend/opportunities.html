@@ -257,7 +257,8 @@ const ALIAS = { today: ['discover'], saved: ['discover'], discover: ['discover']
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function safeHref(v) { const raw = String(v == null ? '' : v).trim(); if (!raw) return ''; try { const u = new URL(raw, location.href); return (u.protocol === 'http:' || u.protocol === 'https:') ? esc(u.href) : ''; } catch (e) { return ''; } }
 function hostLabel(v) { try { return esc(new URL(v).hostname.replace(/^www\./i, '')); } catch (e) { return 'Official page'; } }
-function toast(m) { const t = $('toast'); t.textContent = String(m || 'Something went wrong.'); t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 4200); }
+const AUTH_MSG = 'Please sign in again to continue.';
+function toast(m) { if (m === AUTH_MSG) return; const t = $('toast'); t.textContent = String(m || 'Something went wrong.'); t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 4200); }
 function parseDate(iso) { if (!iso) return null; const d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? null : d; }
 function fmtDate(iso) { const d = parseDate(iso); return d ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }) : ''; }
 function daysUntil(iso) { const d = parseDate(iso); if (!d) return null; const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 864e5); }
@@ -273,38 +274,76 @@ function dueChip(deadline, daysLeft) {
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const list = (a) => (a && a.length) ? '<ul class="tidy">' + a.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<p class="mut">Nothing here.</p>';
 
+/* ---------- sign-in: one place, used by every add / save / send action ----------
+   Rules: (1) every API call waits for the session first, so nothing is ever sent as user_id=null.
+   (2) A 401 gets one silent retry with a fresh token and a fresh login. (3) If it still fails, or there is no session,
+   a clear "Sign in" dialog opens, the page state (tab + pasted posting) is saved, and login returns here, not to Today. */
+const PAGE = 'opportunities.html', EMBEDDED = /[?&]embed=1/.test(location.search), RESUME = 'opai_opp_resume';
+const loginUrl = () => 'login.html?next=' + encodeURIComponent(PAGE);
+const authErr = (m) => Object.assign(new Error(m || AUTH_MSG), { auth: true });
+function saveResume() {
+  const u = $('in_url'), t = $('in_text'); if (u || t) S.draft = { url: u ? u.value.trim() : '', text: t ? t.value : '' };
+  try { sessionStorage.setItem(RESUME, JSON.stringify({ tab: S.tab, draft: S.draft, t: Date.now() })); } catch (e) {}
+}
+function takeResume() { try { const r = JSON.parse(sessionStorage.getItem(RESUME) || 'null'); sessionStorage.removeItem(RESUME); return r && Date.now() - r.t < 18e5 ? r : null; } catch (e) { return null; } }
+function toLogin() { saveResume(); try { window.opaiClearSession && window.opaiClearSession(); } catch (e) {} (window.top || window).location.href = loginUrl(); }
+function whyFor() {
+  const a = S.act || '';
+  if (/^(add|opp\.track)/.test(a)) return 'Sign in to save this opportunity. What you pasted is kept and will be waiting when you come back.';
+  if (/^(ob\.|prof\.draft|auto\.|fu$)/.test(a)) return 'Sign in to prepare or send emails. You still review and approve every message yourself.';
+  return 'Your session ended, so nothing can be saved yet. Sign in and you will land right back on this page.';
+}
+let asking = false;
+async function authLost() {
+  if (asking) return; asking = true;
+  try { if (await ask('Sign in to continue', whyFor(), 'Sign in')) toLogin(); } finally { asking = false; }
+}
+async function gate() { try { await ensureUser(); return true; } catch (e) { if (e.auth) { authLost(); return false; } throw e; } }
+
 async function api(path, opt) {
   opt = opt || {};
-  const q = path + (path.indexOf('?') < 0 ? '?' : '&') + 'user_id=' + encodeURIComponent(uid);
-  let r, d = null; const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SLOW_MS);
-  try {
-    r = await fetch(API + q, { method: opt.method || 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, opt.headers || {}), signal: ctl.signal,
-                               body: opt.body ? JSON.stringify(Object.assign({ user_id: uid }, opt.body)) : undefined });
-    try { d = await r.json(); } catch (e) {}
-  } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'The server is taking too long to respond. Please try again in a minute.' : 'Could not reach OPAI. Check your connection and try again.'); }
-  finally { clearTimeout(timer); }
-  if (!r.ok) {
-    let m = d && d.detail;
-    if (Array.isArray(m)) m = m.map((x) => x.msg || 'Invalid field').join('; ');
-    const err = new Error(typeof m === 'string' ? m : `Request failed (${r.status}). Please try again.`); err.status = r.status; throw err;
+  for (let attempt = 0; ; attempt++) {
+    try { await ensureUser(); } catch (e) { if (e.auth) authLost(); throw e; }
+    const q = path + (path.indexOf('?') < 0 ? '?' : '&') + 'user_id=' + encodeURIComponent(uid);
+    let r, d = null; const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SLOW_MS);
+    try {
+      r = await fetch(API + q, { method: opt.method || 'GET', headers: Object.assign({ 'Content-Type': 'application/json' }, opt.headers || {}), signal: ctl.signal,
+                                 body: opt.body ? JSON.stringify(Object.assign({ user_id: uid }, opt.body)) : undefined });
+      try { d = await r.json(); } catch (e) {}
+    } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'The server is taking too long to respond. Please try again in a minute.' : 'Could not reach OPAI. Check your connection and try again.'); }
+    finally { clearTimeout(timer); }
+    if (r.status === 401 && attempt === 0) { uid = null; try { window.opaiClearSession && window.opaiClearSession(); } catch (e) {} continue; }   // token may have just refreshed
+    if (r.status === 401) { authLost(); throw authErr(); }
+    if (!r.ok) {
+      let m = d && d.detail;
+      if (Array.isArray(m)) m = m.map((x) => x.msg || 'Invalid field').join('; ');
+      const err = new Error(typeof m === 'string' ? m : `Request failed (${r.status}). Please try again.`); err.status = r.status; throw err;
+    }
+    return d;
   }
-  return d;
 }
 const post = (p, b) => api(p, { method: 'POST', body: b || {} });
 async function ensureUser() {
   if (uid) return uid;
   if (userPromise) return userPromise;
   userPromise = (async () => {
-    const e = store.get('opai_sc_email');
-    if (!e) { location.replace('login.html'); throw new Error('Please sign in to open your internship workspace.'); }
+    const e = (store.get('opai_sc_email') || '').trim();
+    if (!e) throw authErr('Sign in to open your internship workspace.');
     let r, d = null; const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SLOW_MS);
-    try { r = await fetch(API + '/v1/auth/dev-login?email=' + encodeURIComponent(e.trim()), { method: 'POST', signal: ctl.signal }); try { d = await r.json(); } catch (x) {} }
+    try { r = await fetch(API + '/v1/auth/dev-login?email=' + encodeURIComponent(e), { method: 'POST', signal: ctl.signal }); try { d = await r.json(); } catch (x) {} }
     catch (x) { throw new Error(x && x.name === 'AbortError' ? 'The server is taking too long to wake up. Please try again in a minute.' : 'Could not reach OPAI sign-in. Check your connection and try again.'); }
     finally { clearTimeout(timer); }
-    if (!r.ok || !d || !d.user_id) throw new Error((d && d.detail) || 'Your session could not be verified. Please sign in again.');
+    if (r.status === 401 || r.status === 403) throw authErr('Your session ended. Please sign in again.');
+    if (!r.ok || !d || !d.user_id) throw new Error((d && typeof d.detail === 'string' && d.detail) || 'Could not open your workspace. Please try again.');
+    if (d.onboarding_required) { if (!EMBEDDED) { saveResume(); location.replace('onboarding.html?next=' + encodeURIComponent(PAGE)); } throw authErr('Finish setting up your account first.'); }
     uid = d.user_id; return uid;
   })();
   try { return await userPromise; } finally { userPromise = null; }
+}
+function resumeAfterLogin() {
+  const rs = takeResume(); if (!rs) return;
+  if (!location.hash && rs.tab && ALIAS[rs.tab]) S.tab = ALIAS[rs.tab][0];
+  if (rs.draft && (rs.draft.url || rs.draft.text)) { S.draft = rs.draft; setTimeout(() => { addModal('post'); toast('Welcome back. Your posting is still here.'); }, 400); }
 }
 
 /* ---------- modal + confirm ---------- */
@@ -737,6 +776,7 @@ function gmailToken(cfg) {
   });
 }
 async function sendViaGmail(id) {
+  if (!await gate()) return;
   const cfg = await gmailCfg(); if (!cfg.gmail_send_enabled) { toast('Gmail sending is not set up. Use Open in Gmail instead.'); return; }
   try { const tok = await gmailToken(cfg); const r = await api('/v1/opp/outbox/' + id + '/send', { method: 'POST', body: {}, headers: { 'X-Gmail-Token': tok } }); toast('Sent through Gmail. Follow-up scheduled for ' + fmtDate(r.follow_up_date) + '.'); closeModal(); refresh(); } catch (e) { toast(e.message); }
 }
@@ -767,7 +807,8 @@ const ACTIONS = {
   go: (el) => go(el.dataset.go),
   close: () => closeModal(),
   profile: () => profileModal(),
-  add: () => addModal('post'),
+  add: async () => { if (await gate()) addModal('post'); },
+  signin: () => toLogin(),
   'add.mode': (el) => addBody(el.dataset.mode),
   'add.extract': () => intakeReview(),
   'add.email': () => emailFind(),
@@ -837,6 +878,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   const fn = ACTIONS[el.dataset.act]; if (!fn || el.disabled) return;
+  S.act = el.dataset.act; if (el.tagName === 'A' && el.dataset.act === 'tab') e.preventDefault();
   const busy = el.tagName === 'BUTTON' && !/^(tab|go|close|filter\.|add\.mode)/.test(el.dataset.act); if (busy) el.disabled = true;
   try { await fn(el); } catch (err) { toast(err.message); } finally { if (busy && el.isConnected) el.disabled = false; }
 });
@@ -852,6 +894,11 @@ $('tabs').addEventListener('keydown', (e) => {
 function go(target) { const p = String(target).split('#'); S.scrollTo = p[1] || null; switchTab(p[0]); }
 function switchTab(k) { const a = ALIAS[k]; if (!a) return; if (a[1] && !S.scrollTo) S.scrollTo = a[1]; S.tab = a[0]; history.replaceState(null, '', '#' + a[0]); render(); }
 addEventListener('hashchange', () => { if (ONLY_PROGRAMS) return; const a = ALIAS[(location.hash || '').slice(1)]; if (a && (a[0] !== S.tab)) { if (a[1]) S.scrollTo = a[1]; S.tab = a[0]; render(); } });
+addEventListener('storage', (e) => {
+  if (e.key !== 'opai_sc_email') return;
+  if (!e.newValue) { uid = null; S.act = ''; authLost(); }
+  else if (e.oldValue && e.newValue !== e.oldValue) { uid = null; gcfg = null; refresh(); }
+});
 async function render() {
   const version = ++renderVersion, tab = S.tab; renderTabs();
   $('view').setAttribute('aria-busy', 'true'); $('view').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
@@ -864,7 +911,8 @@ async function render() {
     if (S.scrollTo) { const t = $(S.scrollTo); S.scrollTo = null; if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   } catch (e) {
     if (version !== renderVersion) return;
-    $('view').innerHTML = `<div class="card empty"><h2>Could not load this section</h2><p>${esc(e.message)}</p><button class="b alt" type="button" data-act="retry">Try again</button></div>`;
+    $('view').innerHTML = e.auth ? `<div class="card empty"><h2>Please sign in</h2><p>${esc(e.message)}</p><button class="b" type="button" data-act="signin">Sign in</button></div>`
+      : `<div class="card empty"><h2>Could not load this section</h2><p>${esc(e.message)}</p><button class="b alt" type="button" data-act="retry">Try again</button></div>`;
   } finally { clearTimeout(wake); if (version === renderVersion) $('view').setAttribute('aria-busy', 'false'); }
 }
 async function refresh() { await render(); loadHero().catch(() => {}); }
@@ -874,7 +922,7 @@ async function refresh() { await render(); loadHero().catch(() => {}); }
   if (ONLY_PROGRAMS) S.tab = 'programs';
   else if (a) { S.tab = a[0]; S.scrollTo = a[1] || null; }
   $('view').setAttribute('aria-busy', 'true'); $('view').innerHTML = '<div class="skel"></div><div class="skel"></div><p class="mut" style="text-align:center">Loading… the server may take a few seconds to wake up.</p>';
-  ensureUser().then(() => { render(); loadHero().catch(() => {}); }).catch((e) => { renderTabs(); $('view').innerHTML = `<div class="card empty"><h2>Please sign in</h2><p>${esc(e.message)}</p></div>`; $('view').setAttribute('aria-busy', 'false'); });
+  ensureUser().then(() => { resumeAfterLogin(); render(); loadHero().catch(() => {}); }).catch((e) => { renderTabs(); $('view').innerHTML = `<div class="card empty"><h2>${e.auth ? 'Please sign in' : 'Could not open your workspace'}</h2><p>${esc(e.message)}</p>${e.auth ? '<button class="b" type="button" data-act="signin">Sign in</button>' : '<button class="b alt" type="button" data-act="retry">Try again</button>'}</div>`; $('view').setAttribute('aria-busy', 'false'); });
 })();
 })();
 </script>
