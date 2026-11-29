@@ -418,6 +418,19 @@ def bm25_scores(query_toks: Sequence[str], docs_toks: Sequence[Sequence[str]], k
     return out
 
 
+def phrase_scores(query_toks: Sequence[str], docs_toks: Sequence[Sequence[str]]) -> List[float]:
+    """Reward ordered query phrases without replacing semantic or BM25 matching."""
+    q = list(dict.fromkeys(query_toks))
+    if len(q) < 2:
+        return [0.0] * len(docs_toks)
+    q_pairs = list(zip(q, q[1:]))
+    scores = []
+    for doc in docs_toks:
+        pairs = set(zip(doc, doc[1:]))
+        scores.append(sum(pair in pairs for pair in q_pairs) / len(q_pairs))
+    return scores
+
+
 _reranker = None
 _reranker_failed = False
 
@@ -477,14 +490,16 @@ def retrieve(
 
     seen, uniq = set(), []
     for r in rows:
-        key = " ".join(r.content.split())[:160]
+        key = " ".join(r.content.split())
         if key not in seen:
             seen.add(key)
             uniq.append(r)
 
     qtoks = tokenize(query)
+    doc_toks = [tokenize(r.content) for r in uniq]
     cos = [cosine_similarity(r.embedding or [], qvec) for r in uniq]
-    bm = bm25_scores(qtoks, [tokenize(r.content) for r in uniq])
+    bm = bm25_scores(qtoks, doc_toks)
+    phrase = phrase_scores(qtoks, doc_toks)
     bmax = max(bm) or 1.0
     score = [c + 0.15 * (x / bmax) for c, x in zip(cos, bm)]
 
@@ -493,11 +508,15 @@ def retrieve(
         return []
     # reciprocal-rank fusion of the dense and lexical rankings (among candidates that passed the floor)
     rrf = {i: 0.0 for i in keep}
-    for ranking in (sorted(keep, key=lambda i: -cos[i]), sorted((i for i in keep if bm[i] > 0), key=lambda i: -bm[i])):
+    rankings = [sorted(keep, key=lambda i: -cos[i]),
+                sorted((i for i in keep if bm[i] > 0), key=lambda i: -bm[i])]
+    if any(phrase[i] > 0 for i in keep):
+        rankings.append(sorted((i for i in keep if phrase[i] > 0), key=lambda i: -phrase[i]))
+    for ranking in rankings:
         for rank, i in enumerate(ranking):
             rrf[i] += 1.0 / (60 + rank + 1)
     order = sorted(keep, key=lambda i: (-rrf[i], -score[i]))
-    pool = order[: max(k * 4, 12)]
+    pool = order[: max(k * 4, 24)]
 
     ce = _rerank(query, [uniq[i].content for i in pool])
     if ce is not None:
