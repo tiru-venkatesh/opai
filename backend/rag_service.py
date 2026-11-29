@@ -52,7 +52,7 @@ ALL_SOURCE_TYPES = (RESUME, PROJECT, REFLECTION, OUTREACH, COVER_LETTER, ACADEMI
 # ------------------------------------------------------------------ embedding
 FASTEMBED_TAG = "bge-small-en-v1.5"
 HASH_DIM = 512
-HASH_TAG = f"hash-{HASH_DIM}-s2"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
+HASH_TAG = f"hash-{HASH_DIM}-s3"  # bump when tokenize()/_hash_embed change so old chunks re-embed lazily
 
 _fe_model = None
 _fe_failed = False
@@ -118,7 +118,8 @@ _STOP = set(
     "as i my me we our you your they their he she his her its into over under about can could should "
     "would will do does did have has had not no yes so if then than also just more most some any all".split()
 )
-_TOKEN = re.compile(r"[^\W_][\w+#\-]*", re.UNICODE)
+_INDIC = "\u0900-\u0963\u0966-\u0dff"
+_TOKEN = re.compile(rf"(?:[^\W_]|[{_INDIC}])[\w{_INDIC}+#\-]*", re.UNICODE)
 
 
 def _stem(t: str) -> str:

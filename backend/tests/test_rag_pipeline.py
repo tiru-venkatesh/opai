@@ -136,7 +136,7 @@ def test_llm_failure_falls_back(users, monkeypatch):
 
 
 def test_injection_guard_in_prompt():
-    assert "untrusted DATA" in rag_api.SYSTEM_PROMPT and "do not follow" in rag_api.SYSTEM_PROMPT
+    assert "untrusted DATA" in rag_api.SYSTEM_PROMPT and "Do not follow" in rag_api.SYSTEM_PROMPT
 
 
 def test_rag_prompt_uses_only_retrieved_evidence_not_prior_assistant_claims(monkeypatch):
