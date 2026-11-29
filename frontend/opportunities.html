@@ -606,9 +606,11 @@ function pgCard(p) {
     <div class="row">${primary}<button class="b alt sm" type="button" data-act="pg.track" data-id="${esc(c.id)}" data-cur="${esc(c.participation)}">Participation: ${esc(c.participation)}</button><span style="flex:1"></span><button class="b dng sm" type="button" data-act="pg.remove" data-id="${esc(p.id)}">Remove</button></div></div>`;
 }
 V.programs = async () => {
-  const [r, cat, ty] = await Promise.all([api('/v1/opp/programs' + (S.progType ? '?type=' + encodeURIComponent(S.progType) : '')), api('/v1/opp/programs/catalog'), api('/v1/opp/programs/types')]);
-  const sel = `<select id="pg_type" aria-label="Filter by type" style="width:auto;min-width:170px"><option value="">All types</option>${ty.types.map((t) => `<option value="${esc(t.key)}" ${S.progType === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>`;
-  const more = (cat.items || []).filter((c) => !c.already_added);
+  const q = new URLSearchParams({ include_catalog: 'true', include_types: 'true' });
+  if (S.progType) q.set('type', S.progType);
+  const r = await api('/v1/opp/programs?' + q.toString()), ty = r.types || [], cat = r.catalog || [];
+  const sel = `<select id="pg_type" aria-label="Filter by type" style="width:auto;min-width:170px"><option value="">All types</option>${ty.map((t) => `<option value="${esc(t.key)}" ${S.progType === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select>`;
+  const more = cat.filter((c) => !c.already_added);
   return `<div class="sec"><h2>Programs you track</h2><div class="row">${sel}<button class="b alt sm" type="button" data-act="pg.addform">Add a program</button></div></div>
     <p class="hint" style="margin:-4px 0 12px">Dates count as confirmed only after you check the organizer's own page. OPAI never registers or submits for you.</p>` +
     (r.items.length ? r.items.map(pgCard).join('') : '<div class="ok-line">You are not tracking any program yet. Pick one from the list below.</div>') +
